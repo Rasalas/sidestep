@@ -73,7 +73,7 @@ def test_cli_physics_and_inspect(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "Depth/Pose SNR:" in out
 
-    sample = DEMO_DIR / "room-42897501.spz"
+    sample = DEMO_DIR / "room-48458481.spz"
     args_i = parser.parse_args(["inspect", str(sample)])
     assert args_i.func(args_i) == 0
     out_i = capsys.readouterr().out

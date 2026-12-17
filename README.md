@@ -58,10 +58,10 @@ uv sync --extra dev          # or: pip install -e ".[dev]"
 Run the tools immediately:
 ```bash
 # Launch the local drag-and-drop SPZ viewer (auto-opens browser)
-sidestep view docs/demos/room-42897501.spz
+sidestep view docs/demos/room-48458481.spz
 
 # Inspect compressed SPZ metadata & 3D bounds (pure NumPy, zero GPU required)
-sidestep inspect docs/demos/room-42897501.spz
+sidestep inspect docs/demos/room-48458481.spz
 
 # Compute epipolar depth shift, pose-to-depth SNR, and minimum resolvable gap width
 sidestep physics --focal 530 --baseline 0.11 --depth 2.0 --error 0.05 --pose-err 5.24

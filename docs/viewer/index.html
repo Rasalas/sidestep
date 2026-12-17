@@ -3,33 +3,49 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SideStep · Walkable SPZ Viewer</title>
+    <title>SideStep · Walkable 3D SPZ Viewer</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M8 16h16M19 11l5 5-5 5M13 11l-5 5 5 5' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <script type="importmap">
       {
         "imports": {
           "three": "./vendor/three.module.min.js",
+          "three/addons/postprocessing/Pass.js": "./vendor/Pass.js",
           "spark": "./vendor/spark.module.min.js"
         }
       }
     </script>
     <style>
       :root {
-        --bg: #0c0f12;
-        --panel: rgba(16, 20, 24, 0.86);
-        --panel-border: rgba(255, 255, 255, 0.12);
-        --text: #f3f5f7;
-        --muted: #9aa6b2;
-        --accent: #38bdf8;
-        --accent-ink: #08121a;
+        --bg: #0b1017;
+        --panel: rgba(15, 22, 33, 0.84);
+        --panel-solid: #111824;
+        --panel-border: rgba(148, 163, 184, 0.18);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #3b82f6;
+        --accent-soft: rgba(59, 130, 246, 0.18);
+        --accent-ink: #ffffff;
+        --ok: #34d399;
       }
       * { box-sizing: border-box; }
       html, body {
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: radial-gradient(ellipse at 50% 45%, #16202a 0%, var(--bg) 75%);
+        background: radial-gradient(ellipse at 50% 42%, #172233 0%, var(--bg) 74%);
         color: var(--text);
-        font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      svg.icon {
+        width: 15px;
+        height: 15px;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+        flex-shrink: 0;
       }
       canvas {
         display: block;
@@ -39,86 +55,254 @@
         cursor: grab;
       }
       canvas:active { cursor: grabbing; }
-      .bar {
+
+      /* Top HUD Bar */
+      .topbar {
         position: fixed;
+        top: 14px;
         left: 16px;
         right: 16px;
-        top: 14px;
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
         pointer-events: none;
-        z-index: 10;
+        z-index: 20;
       }
-      .pill {
+      .glass {
         pointer-events: auto;
         display: inline-flex;
         align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
+        gap: 10px;
         background: var(--panel);
         border: 1px solid var(--panel-border);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
         border-radius: 12px;
-        padding: 8px 12px;
+        padding: 7px 12px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.34);
       }
-      .brand {
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        color: var(--text);
+      .brand-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
         text-decoration: none;
-      }
-      .brand span { color: var(--accent); }
-      .meta {
-        font-size: 12px;
-        color: var(--muted);
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-      button, .file-btn {
-        appearance: none;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.06);
         color: var(--text);
-        font: 500 12.5px/1 system-ui, sans-serif;
+        font-weight: 700;
+        font-size: 13.5px;
+        letter-spacing: -0.02em;
+        padding-right: 10px;
+        border-right: 1px solid var(--panel-border);
+      }
+      .brand-link:hover { color: #93c5fd; }
+      .brand-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 99px;
+        background: var(--accent);
+        box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+      }
+      .scene-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .scene-meta strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .mono-pill {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: #93c5fd;
+        background: var(--accent-soft);
+        border: 1px solid rgba(59, 130, 246, 0.28);
+        border-radius: 99px;
+        padding: 2px 8px;
+        white-space: nowrap;
+      }
+      .offset-badge {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        color: var(--ok);
+        background: rgba(52, 211, 153, 0.12);
+        border: 1px solid rgba(52, 211, 153, 0.28);
+        border-radius: 99px;
+        padding: 3px 9px;
+      }
+      .offset-badge.show { display: inline-flex; }
+
+      /* Buttons */
+      .btn, .file-label {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+        font: 500 12.5px/1 inherit;
         padding: 7px 11px;
         border-radius: 8px;
         cursor: pointer;
-        transition: background 0.15s ease, border-color 0.15s ease;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        white-space: nowrap;
       }
-      button:hover, .file-btn:hover {
-        background: rgba(255, 255, 255, 0.14);
+      .btn:hover, .file-label:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(148, 163, 184, 0.36);
       }
-      button[aria-pressed="true"], .btn-accent {
+      .btn[aria-pressed="true"], .btn-primary {
         background: var(--accent);
-        color: var(--accent-ink);
         border-color: var(--accent);
+        color: var(--accent-ink);
         font-weight: 600;
       }
-      .controls {
+      .btn[aria-pressed="true"]:hover, .btn-primary:hover {
+        background: #2563eb;
+        border-color: #2563eb;
+      }
+      input[type="file"] { display: none; }
+
+      /* Bottom Floating Dock */
+      .dock {
         position: fixed;
         bottom: 16px;
         left: 50%;
         transform: translateX(-50%);
         max-width: calc(100vw - 24px);
-        z-index: 10;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 8px 10px;
       }
-      .hint {
+      .scene-strip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding-right: 10px;
+        border-right: 1px solid var(--panel-border);
+      }
+      .thumb-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px 4px 4px;
+        border-radius: 9px;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.15s ease;
+      }
+      .thumb-btn:hover {
+        background: rgba(255, 255, 255, 0.11);
+        border-color: rgba(148, 163, 184, 0.36);
+      }
+      .thumb-btn[aria-pressed="true"] {
+        background: rgba(59, 130, 246, 0.22);
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+      }
+      .thumb-btn img {
+        width: 44px;
+        height: 32px;
+        object-fit: cover;
+        border-radius: 6px;
+        background: #1e293b;
+        display: block;
+      }
+      .thumb-info {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+      }
+      .thumb-title {
         font-size: 12px;
-        color: var(--muted);
-        padding-left: 4px;
+        font-weight: 600;
+        color: var(--text);
       }
+      .thumb-sub {
+        font-size: 10.5px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .action-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      /* Loading Progress Overlay */
+      #loader {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(360px, calc(100vw - 32px));
+        background: rgba(15, 22, 33, 0.94);
+        border: 1px solid var(--panel-border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        z-index: 30;
+        display: none;
+      }
+      #loader.show { display: block; }
+      .loader-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .loader-pct {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #93c5fd;
+        font-size: 12px;
+      }
+      .progress-track {
+        height: 6px;
+        border-radius: 99px;
+        background: rgba(148, 163, 184, 0.18);
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #3b82f6, #38bdf8);
+        border-radius: 99px;
+        transition: width 0.12s linear;
+      }
+      .loader-sub {
+        margin-top: 8px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      /* Dropzone / Welcome Overlay */
       #dropzone {
         position: fixed;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(12, 15, 18, 0.72);
-        backdrop-filter: blur(6px);
-        z-index: 20;
+        background: rgba(9, 13, 20, 0.78);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        z-index: 25;
         transition: opacity 0.2s ease;
       }
       #dropzone.hidden {
@@ -126,18 +310,24 @@
         pointer-events: none;
       }
       .drop-card {
-        max-width: 480px;
-        width: calc(100% - 32px);
-        background: #131920;
-        border: 1.5px dashed rgba(56, 189, 248, 0.55);
+        width: min(640px, calc(100vw - 32px));
+        background: var(--panel-solid);
+        border: 1px solid rgba(148, 163, 184, 0.22);
         border-radius: 18px;
-        padding: 28px 24px;
-        text-align: center;
+        padding: 26px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+      }
+      .drop-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
       }
       .drop-card h1 {
-        margin: 0 0 8px;
+        margin: 0;
         font-size: 20px;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
       }
       .drop-card p {
         margin: 0 0 18px;
@@ -145,83 +335,312 @@
         font-size: 13.5px;
       }
       .demo-grid {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
       }
-      #status {
+      .demo-card {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 12px;
+        overflow: hidden;
+        cursor: pointer;
+        padding: 0;
+        color: var(--text);
+        text-align: left;
+        transition: transform 0.15s ease, border-color 0.15s ease;
+      }
+      .demo-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent);
+      }
+      .demo-card img {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        display: block;
+        background: #1e293b;
+      }
+      .demo-card-body {
+        padding: 10px 11px;
+      }
+      .demo-card-title {
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+      .demo-card-meta {
+        font-size: 11px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .drop-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 14px;
+        border-top: 1px solid var(--panel-border);
+      }
+      .drop-note {
+        font-size: 12px;
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* Help Popover */
+      #helpBox {
         position: fixed;
-        top: 72px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 15;
+        right: 16px;
+        bottom: 84px;
+        width: 280px;
+        background: rgba(15, 22, 33, 0.94);
+        border: 1px solid var(--panel-border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        z-index: 22;
         display: none;
       }
-      #status.show { display: inline-flex; }
-      input[type="file"] { display: none; }
+      #helpBox.show { display: block; }
+      #helpBox h3 {
+        margin: 0 0 10px;
+        font-size: 12.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .kbd-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 0;
+        font-size: 12.5px;
+      }
+      kbd {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        color: var(--text);
+      }
+
+      @media (max-width: 780px) {
+        .demo-grid { grid-template-columns: 1fr; }
+        .scene-strip { border-right: none; padding-right: 0; }
+        .thumb-info { display: none; }
+        .thumb-btn { padding: 4px; }
+        .scene-meta .hide-sm { display: none; }
+      }
     </style>
   </head>
   <body>
-    <canvas id="canvas" tabindex="0" aria-label="Interactive 3D Gaussian Splat Viewer"></canvas>
+    <canvas id="canvas"></canvas>
 
-    <header class="bar">
-      <div class="pill">
-        <a class="brand" href="../index.html">Side<span>Step</span></a>
-        <span class="meta" id="sceneMeta">Drag &amp; drop any .spz or .ply</span>
+    <!-- Top HUD -->
+    <div class="topbar">
+      <div class="glass">
+        <a class="brand-link" href="../">
+          <svg class="icon" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          <span class="brand-dot"></span>
+          <span>SideStep</span>
+        </a>
+        <div class="scene-meta">
+          <strong id="sceneTitle">No scene loaded</strong>
+          <span id="sceneBadge" class="mono-pill" style="display:none"></span>
+          <span id="offsetBadge" class="offset-badge">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4"/><path d="M2 12h20"/><path d="m6 8-4 4 4 4"/></svg>
+            <span id="offsetText">0 cm</span>
+          </span>
+        </div>
       </div>
-      <div class="pill">
-        <button data-demo="../demos/room-42897501.spz" data-name="Room 42897501 (95.7% depth)">Room 42897501</button>
-        <button data-demo="../demos/room-45663113.spz" data-name="Bathroom 45663113 (91.4% depth)">Bathroom</button>
-        <button data-demo="../demos/room-48458660.spz" data-name="Wardrobe 48458660">Wardrobe</button>
-        <label class="file-btn">
-          Open .spz / .ply
-          <input id="fileInput" type="file" accept=".spz,.ply" />
+      <div class="glass">
+        <label class="file-label" title="Open a local .spz or .ply Gaussian splat file">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <span>Open .spz</span>
+          <input id="fileInput" type="file" accept=".spz,.ply,.splat,.ksplat" />
         </label>
+        <button id="helpBtn" class="btn" title="Controls" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+        </button>
       </div>
-    </header>
+    </div>
 
-    <div id="status" class="pill meta"></div>
+    <!-- Streaming Progress Loader -->
+    <div id="loader" role="status" aria-live="polite">
+      <div class="loader-head">
+        <span id="loaderTitle">Downloading scene…</span>
+        <span id="loaderPct" class="loader-pct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="loaderFill" class="progress-fill"></div>
+      </div>
+      <div id="loaderSub" class="loader-sub">600k 3D Gaussians · streaming client-side WebGL</div>
+    </div>
 
+    <!-- Welcome / Drag-and-Drop Overlay -->
     <div id="dropzone">
       <div class="drop-card">
-        <h1>Drop a <code>.spz</code> scene anywhere</h1>
+        <div class="drop-head">
+          <h1>Walkable 3D SPZ Viewer</h1>
+          <span class="mono-pill">100% Client-Side WebGL</span>
+        </div>
         <p>
-          Runs 100% locally in WebGL at up to 60 FPS — no upload, no server needed.
-          Use <strong>WASD</strong> + mouse drag to walk around, or press <strong>T</strong> for an automatic side-step parallax test.
+          Choose a public ARKitScenes room reconstructed with SideStep (under 10&nbsp;MB each) or drop any local
+          <code>.spz</code> / <code>.ply</code> Gaussian file directly onto this window.
         </p>
-        <label class="file-btn btn-accent">
-          Choose local .spz / .ply file
-          <input id="fileInputCard" type="file" accept=".spz,.ply" />
-        </label>
-        <div class="demo-grid">
-          <button data-demo="../demos/room-42897501.spz" data-name="Room 42897501 (95.7% depth)">Load Public Room (95.7%)</button>
-          <button data-demo="../demos/room-45663113.spz" data-name="Bathroom 45663113 (91.4% depth)">Load Bathroom (91.4%)</button>
-          <button data-demo="../demos/room-48458660.spz" data-name="Wardrobe 48458660">Load Wardrobe</button>
+        <div class="demo-grid" id="welcomeDemos"></div>
+        <div class="drop-footer">
+          <label class="btn btn-primary">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            <span>Drop or Browse .spz / .ply</span>
+            <input id="fileInputCard" type="file" accept=".spz,.ply,.splat,.ksplat" />
+          </label>
+          <span class="drop-note">
+            <svg class="icon" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Files stay in your browser — nothing is uploaded
+          </span>
         </div>
       </div>
     </div>
 
-    <nav class="pill controls">
-      <button id="sidestepBtn" aria-pressed="false" title="Toggle ±20 cm sideways parallax motion (T)">Side-Step Test (T)</button>
-      <button id="flipBtn" title="Flip Y-up / OpenCV orientation (F)">Flip Up (F)</button>
-      <button id="resetBtn" title="Reset viewpoint (R)">Reset (R)</button>
-      <span class="hint">Drag: look · WASD / Arrows: move · Q/E: up/down · Scroll: speed</span>
-    </nav>
+    <!-- Controls Help Popover -->
+    <div id="helpBox">
+      <h3>Navigation Controls</h3>
+      <div class="kbd-row"><span>Look around</span><kbd>Drag</kbd></div>
+      <div class="kbd-row"><span>Move forward / back</span><kbd>Scroll</kbd></div>
+      <div class="kbd-row"><span>Walk inside room</span><kbd>W A S D</kbd></div>
+      <div class="kbd-row"><span>Move up / down</span><kbd>Q / E</kbd></div>
+      <div class="kbd-row"><span>Calm ±16 cm side-step</span><kbd>T</kbd></div>
+      <div class="kbd-row"><span>Cycle Up-Axis (custom files)</span><kbd>F</kbd></div>
+      <div class="kbd-row"><span>Reset camera pose</span><kbd>R</kbd></div>
+    </div>
+
+    <!-- Bottom Dock -->
+    <div class="glass dock">
+      <div class="scene-strip" id="dockDemos"></div>
+      <div class="action-group">
+        <button id="sidestepBtn" class="btn" aria-pressed="false" title="Gentle ±16 cm lateral oscillation (T)">
+          <svg class="icon" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4"/><path d="M2 12h20"/><path d="m6 8-4 4 4 4"/></svg>
+          <span>Side-Step</span>
+        </button>
+        <button id="axisBtn" class="btn" title="Cycle Up-Axis for custom files (F)">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span id="axisLabel">Auto Up</span>
+        </button>
+        <button id="resetBtn" class="btn" title="Reset view (R)">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
 
     <script type="module">
       import * as THREE from "three";
-      import { SplatMesh, SparkRenderer } from "spark";
+      import { SparkRenderer, SplatMesh } from "spark";
+
+      // Verified upright camera poses & gravity quaternions computed from ARKitScenes trajectories
+      const DEMOS = [
+        {
+          id: "48458481",
+          title: "Blind Room #48458481",
+          shortTitle: "Room 48458481",
+          badge: "98.7% depth · 9.1 MB",
+          url: "../demos/room-48458481.spz",
+          thumb: "../media/thumb-48458481.jpg",
+          quat: [-0.727737, 0.0, 0.002419, 0.685852],
+          pos: [0.449, 0.261, -3.363],
+          target: [-1.213, 0.45, -2.763],
+        },
+        {
+          id: "45663113",
+          title: "Bathroom #45663113",
+          shortTitle: "Bathroom",
+          badge: "91.4% depth · 9.2 MB",
+          url: "../demos/room-45663113.spz",
+          thumb: "../media/thumb-45663113.jpg",
+          quat: [-0.689797, 0.0, -0.035026, 0.723156],
+          pos: [5.95, 0.05, -0.25],
+          target: [4.65, -0.35, -0.78],
+        },
+        {
+          id: "48458660",
+          title: "Bedroom #48458660",
+          shortTitle: "Bedroom",
+          badge: "Side-step pilot · 9.2 MB",
+          url: "../demos/room-48458660.spz",
+          thumb: "../media/thumb-48458660.jpg",
+          quat: [-0.714339, 0.0, 0.003845, 0.699789],
+          pos: [3.555, 0.27, 0.729],
+          target: [4.943, 0.35, 1.788],
+        },
+      ];
+
+      const AXIS_MODES = [
+        { label: "Auto Up", quat: null },
+        { label: "Z-Up", quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
+        { label: "Y-Up", quat: [0, 0, 0, 1] },
+        { label: "Flip 180°", quat: [1, 0, 0, 0] },
+      ];
 
       const canvas = document.getElementById("canvas");
-      const statusEl = document.getElementById("status");
-      const metaEl = document.getElementById("sceneMeta");
+      const sceneTitleEl = document.getElementById("sceneTitle");
+      const sceneBadgeEl = document.getElementById("sceneBadge");
+      const offsetBadgeEl = document.getElementById("offsetBadge");
+      const offsetTextEl = document.getElementById("offsetText");
       const dropzone = document.getElementById("dropzone");
+      const loader = document.getElementById("loader");
+      const loaderTitle = document.getElementById("loaderTitle");
+      const loaderPct = document.getElementById("loaderPct");
+      const loaderFill = document.getElementById("loaderFill");
+      const loaderSub = document.getElementById("loaderSub");
       const sidestepBtn = document.getElementById("sidestepBtn");
-      const flipBtn = document.getElementById("flipBtn");
+      const axisBtn = document.getElementById("axisBtn");
+      const axisLabel = document.getElementById("axisLabel");
       const resetBtn = document.getElementById("resetBtn");
+      const helpBtn = document.getElementById("helpBtn");
+      const helpBox = document.getElementById("helpBox");
 
+      // Populate visual demo cards in Welcome overlay & Bottom Dock
+      const welcomeDemos = document.getElementById("welcomeDemos");
+      const dockDemos = document.getElementById("dockDemos");
+      DEMOS.forEach((d) => {
+        const card = document.createElement("button");
+        card.className = "demo-card";
+        card.innerHTML = `
+          <img src="${d.thumb}" alt="${d.title}" loading="lazy" onerror="this.style.display='none'" />
+          <div class="demo-card-body">
+            <div class="demo-card-title">${d.shortTitle}</div>
+            <div class="demo-card-meta">${d.badge}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => loadDemo(d));
+        welcomeDemos.appendChild(card);
+
+        const pill = document.createElement("button");
+        pill.className = "thumb-btn";
+        pill.dataset.demoId = d.id;
+        pill.setAttribute("aria-pressed", "false");
+        pill.innerHTML = `
+          <img src="${d.thumb}" alt="${d.shortTitle}" onerror="this.style.display='none'" />
+          <span class="thumb-info">
+            <span class="thumb-title">${d.shortTitle}</span>
+            <span class="thumb-sub">${d.badge.split(" · ")[0]}</span>
+          </span>
+        `;
+        pill.addEventListener("click", () => loadDemo(d));
+        dockDemos.appendChild(pill);
+      });
+
+      // Three.js + Spark.js setup
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -235,43 +654,119 @@
       scene.add(world);
 
       let activeMesh = null;
-      let flipped = true; // OpenCV / ARKitScenes SPZ convention
-      let speed = 1.6;
+      let activePreset = null;
+      let axisModeIdx = 0;
       let sidestepActive = false;
       let sidestepPhase = 0;
-      let sidestepAnchor = new THREE.Vector3();
+      const sidestepAnchor = new THREE.Vector3();
 
-      const camState = {
-        pos: new THREE.Vector3(0, 0, 1.4),
+      // Smooth damped camera state (YXZ Euler, natural grab-drag)
+      const cam = {
+        pos: new THREE.Vector3(0, 0, 1.5),
+        targetPos: new THREE.Vector3(0, 0, 1.5),
         yaw: 0,
+        targetYaw: 0,
         pitch: 0,
+        targetPitch: 0,
       };
-      const defaultState = { pos: new THREE.Vector3(0, 0, 1.4), yaw: 0, pitch: 0 };
+      const homePose = { pos: new THREE.Vector3(0, 0, 1.5), yaw: 0, pitch: 0 };
 
-      function setStatus(msg) {
-        statusEl.textContent = msg;
-        statusEl.classList.toggle("show", Boolean(msg));
+      function computeYawPitch(fromVec, toVec) {
+        const dir = new THREE.Vector3().subVectors(toVec, fromVec).normalize();
+        const yaw = Math.atan2(-dir.x, -dir.z);
+        const horiz = Math.hypot(dir.x, dir.z);
+        const pitch = Math.max(-1.25, Math.min(1.25, Math.atan2(dir.y, horiz)));
+        return { yaw, pitch };
       }
 
-      function applyCamera() {
-        camera.position.copy(camState.pos);
+      function syncCameraImmediate() {
+        camera.position.copy(cam.pos);
         camera.rotation.order = "YXZ";
-        camera.rotation.y = camState.yaw;
-        camera.rotation.x = camState.pitch;
+        camera.rotation.y = cam.yaw;
+        camera.rotation.x = cam.pitch;
+        camera.rotation.z = 0;
       }
 
-      function applyFlip() {
-        world.rotation.x = flipped ? Math.PI : 0;
+      function applyOrientation() {
+        const mode = AXIS_MODES[axisModeIdx];
+        axisLabel.textContent = mode.label;
+        if (mode.quat) {
+          world.quaternion.set(mode.quat[0], mode.quat[1], mode.quat[2], mode.quat[3]);
+        } else if (activePreset?.quat) {
+          world.quaternion.set(activePreset.quat[0], activePreset.quat[1], activePreset.quat[2], activePreset.quat[3]);
+        } else {
+          // Default ARKitScenes / OpenCV Z-up -> Three.js Y-up
+          world.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
+        }
       }
-      applyFlip();
-      applyCamera();
 
-      async function loadSplat({ url, fileName, fileBytes, label }) {
-        setStatus(`Loading ${label || fileName || url}…`);
+      function showLoader(title, pct, sub) {
+        loader.classList.add("show");
+        loaderTitle.textContent = title;
+        loaderPct.textContent = pct >= 0 ? `${Math.round(pct)}%` : "";
+        loaderFill.style.width = `${Math.max(4, Math.min(100, pct))}%`;
+        if (sub) loaderSub.textContent = sub;
+      }
+      function hideLoader() {
+        loader.classList.remove("show");
+      }
+
+      async function fetchWithProgress(url, label) {
+        showLoader(`Downloading ${label}…`, 5, "Streaming compressed .spz into browser memory");
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} while loading ${url}`);
+        const total = Number(res.headers.get("content-length") || 0);
+        if (!res.body || !total) {
+          const buf = new Uint8Array(await res.arrayBuffer());
+          showLoader(`Decoding ${label}…`, 95, `${(buf.byteLength / 1e6).toFixed(2)} MB received`);
+          return buf;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          const pct = Math.min(92, (received / total) * 92);
+          showLoader(
+            `Downloading ${label}…`,
+            pct,
+            `${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB · 100% client-side`,
+          );
+        }
+        const merged = new Uint8Array(received);
+        let offset = 0;
+        for (const chunk of chunks) {
+          merged.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        showLoader(`Building 600k 3D Gaussians…`, 96, "Uploading splats to WebGL");
+        return merged;
+      }
+
+      function setDockActive(demoId) {
+        document.querySelectorAll(".thumb-btn").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.demoId === demoId));
+        });
+      }
+
+      async function loadSplat({ url, fileName, fileBytes, label, badge, preset }) {
         dropzone.classList.add("hidden");
+        sidestepActive = false;
+        sidestepBtn.setAttribute("aria-pressed", "false");
+        offsetBadgeEl.classList.remove("show");
+
         try {
-          const opts = fileBytes ? { fileName, fileBytes } : { url };
-          const mesh = new SplatMesh(opts);
+          let bytes = fileBytes;
+          if (!bytes && url) {
+            bytes = await fetchWithProgress(url, label || url.split("/").pop());
+          } else {
+            showLoader(`Decoding ${label || fileName}…`, 88, `${(bytes.byteLength / 1e6).toFixed(2)} MB local file`);
+          }
+
+          const mesh = new SplatMesh({ fileName: fileName || (url ? url.split("/").pop() : "scene.spz"), fileBytes: bytes });
           await mesh.initialized;
 
           if (activeMesh) {
@@ -279,37 +774,68 @@
             activeMesh.dispose();
           }
           activeMesh = mesh;
+          activePreset = preset || null;
+          axisModeIdx = 0;
+          applyOrientation();
           world.add(mesh);
 
-          // Center camera near scene centroid for immediate interior walkability
-          const box = mesh.getBoundingBox ? mesh.getBoundingBox() : null;
-          if (box && !box.isEmpty()) {
-            const center = new THREE.Vector3();
-            box.getCenter(center);
-            if (flipped) {
-              center.y = -center.y;
-              center.z = -center.z;
-            }
-            defaultState.pos.set(center.x, center.y, center.z + 0.6);
+          if (preset && preset.pos && preset.target) {
+            const p = new THREE.Vector3(...preset.pos);
+            const t = new THREE.Vector3(...preset.target);
+            const { yaw, pitch } = computeYawPitch(p, t);
+            homePose.pos.copy(p);
+            homePose.yaw = yaw;
+            homePose.pitch = pitch;
           } else {
-            defaultState.pos.set(0, 0, 1.2);
+            // Compute robust upright interior start pose from transformed bounding box
+            world.updateMatrixWorld(true);
+            const box = mesh.getBoundingBox ? mesh.getBoundingBox().clone() : null;
+            if (box && !box.isEmpty()) {
+              box.applyMatrix4(world.matrixWorld);
+              const center = new THREE.Vector3();
+              const size = new THREE.Vector3();
+              box.getCenter(center);
+              box.getSize(size);
+              const dist = Math.min(Math.max(size.length() * 0.22, 0.8), 2.5);
+              homePose.pos.set(center.x, center.y + 0.1, center.z + dist);
+              const { yaw, pitch } = computeYawPitch(homePose.pos, center);
+              homePose.yaw = yaw;
+              homePose.pitch = pitch;
+            } else {
+              homePose.pos.set(0, 0, 1.5);
+              homePose.yaw = 0;
+              homePose.pitch = 0;
+            }
           }
-          defaultState.yaw = 0;
-          defaultState.pitch = 0;
-          camState.pos.copy(defaultState.pos);
-          camState.yaw = 0;
-          camState.pitch = 0;
-          sidestepAnchor.copy(camState.pos);
-          applyCamera();
 
-          const sizeInfo = fileBytes ? ` · ${(fileBytes.byteLength / 1e6).toFixed(2)} MB` : "";
-          metaEl.textContent = `${label || fileName}${sizeInfo}`;
-          setStatus("");
+          cam.pos.copy(homePose.pos);
+          cam.targetPos.copy(homePose.pos);
+          cam.yaw = cam.targetYaw = homePose.yaw;
+          cam.pitch = cam.targetPitch = homePose.pitch;
+          sidestepAnchor.copy(homePose.pos);
+          syncCameraImmediate();
+
+          sceneTitleEl.textContent = label || fileName || "Loaded Scene";
+          sceneBadgeEl.textContent = badge || `${(bytes.byteLength / 1e6).toFixed(2)} MB`;
+          sceneBadgeEl.style.display = "inline-block";
+          setDockActive(preset ? preset.id : "");
+          hideLoader();
         } catch (err) {
           console.error(err);
-          setStatus(`Failed to load scene: ${err.message}`);
+          hideLoader();
+          sceneTitleEl.textContent = `Load error: ${err.message}`;
           dropzone.classList.remove("hidden");
         }
+      }
+
+      function loadDemo(demo) {
+        loadSplat({
+          url: demo.url,
+          fileName: `room-${demo.id}.spz`,
+          label: demo.title,
+          badge: demo.badge,
+          preset: demo,
+        });
       }
 
       async function openLocalFile(file) {
@@ -322,14 +848,7 @@
         document.getElementById(id).addEventListener("change", (e) => openLocalFile(e.target.files?.[0]));
       }
 
-      document.querySelectorAll("[data-demo]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("[data-demo]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          loadSplat({ url: btn.dataset.demo, label: btn.dataset.name });
-        });
-      });
-
-      // Drag and drop anywhere on page
+      // Drag and drop anywhere
       window.addEventListener("dragover", (e) => {
         e.preventDefault();
         dropzone.classList.remove("hidden");
@@ -344,7 +863,7 @@
         else if (activeMesh) dropzone.classList.add("hidden");
       });
 
-      // Mouse & touch look controls
+      // Natural grab-and-drag camera look (feels right-way-round!)
       let dragging = false;
       let lastX = 0;
       let lastY = 0;
@@ -360,44 +879,66 @@
         const dy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
-        camState.yaw -= dx * 0.0032;
-        camState.pitch = Math.max(-1.45, Math.min(1.45, camState.pitch - dy * 0.0032));
-        applyCamera();
+        // Grab-scene feel: dragging right brings left part of room into view
+        cam.targetYaw += dx * 0.0038;
+        cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + dy * 0.0038));
       });
       canvas.addEventListener("pointerup", () => { dragging = false; });
+      canvas.addEventListener("pointercancel", () => { dragging = false; });
+
+      // Wheel smoothly dollies forward/back along look direction
       canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
-        speed = Math.max(0.25, Math.min(8.0, speed * (e.deltaY < 0 ? 1.12 : 0.89)));
+        sidestepActive = false;
+        sidestepBtn.setAttribute("aria-pressed", "false");
+        offsetBadgeEl.classList.remove("show");
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(cam.targetPitch, cam.targetYaw, 0, "YXZ"));
+        const step = Math.max(-0.45, Math.min(0.45, -e.deltaY * 0.0018));
+        cam.targetPos.addScaledVector(dir, step);
       }, { passive: false });
 
+      // Buttons & shortcuts
       const keys = new Set();
       function toggleSideStep() {
         sidestepActive = !sidestepActive;
         sidestepBtn.setAttribute("aria-pressed", String(sidestepActive));
+        offsetBadgeEl.classList.toggle("show", sidestepActive);
         if (sidestepActive) {
           sidestepPhase = 0;
-          sidestepAnchor.copy(camState.pos);
+          sidestepAnchor.copy(cam.targetPos);
         }
       }
       sidestepBtn.addEventListener("click", toggleSideStep);
-      flipBtn.addEventListener("click", () => {
-        flipped = !flipped;
-        applyFlip();
+
+      axisBtn.addEventListener("click", () => {
+        axisModeIdx = (axisModeIdx + 1) % AXIS_MODES.length;
+        applyOrientation();
       });
+
       resetBtn.addEventListener("click", () => {
         sidestepActive = false;
         sidestepBtn.setAttribute("aria-pressed", "false");
-        camState.pos.copy(defaultState.pos);
-        camState.yaw = defaultState.yaw;
-        camState.pitch = defaultState.pitch;
-        applyCamera();
+        offsetBadgeEl.classList.remove("show");
+        axisModeIdx = 0;
+        applyOrientation();
+        cam.targetPos.copy(homePose.pos);
+        cam.targetYaw = homePose.yaw;
+        cam.targetPitch = homePose.pitch;
+      });
+
+      helpBtn.addEventListener("click", () => {
+        const show = !helpBox.classList.contains("show");
+        helpBox.classList.toggle("show", show);
+        helpBtn.setAttribute("aria-pressed", String(show));
       });
 
       window.addEventListener("keydown", (e) => {
+        if (e.target && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
         const k = e.key.toLowerCase();
         if (k === "t") { toggleSideStep(); return; }
-        if (k === "f") { flipped = !flipped; applyFlip(); return; }
+        if (k === "f") { axisBtn.click(); return; }
         if (k === "r") { resetBtn.click(); return; }
+        if (k === "?") { helpBtn.click(); return; }
         keys.add(k);
       });
       window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
@@ -414,8 +955,8 @@
         const dt = Math.min(0.05, (now - prevTime) / 1000);
         prevTime = now;
 
-        const forward = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
-        const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+        const forward = new THREE.Vector3(-Math.sin(cam.targetYaw), 0, -Math.cos(cam.targetYaw));
+        const right = new THREE.Vector3(Math.cos(cam.targetYaw), 0, -Math.sin(cam.targetYaw));
         const move = new THREE.Vector3();
 
         if (keys.has("w") || keys.has("arrowup")) move.add(forward);
@@ -428,25 +969,39 @@
         if (move.lengthSq() > 0) {
           sidestepActive = false;
           sidestepBtn.setAttribute("aria-pressed", "false");
-          move.normalize().multiplyScalar(speed * dt);
-          camState.pos.add(move);
-          applyCamera();
+          offsetBadgeEl.classList.remove("show");
+          move.normalize().multiplyScalar(1.35 * dt);
+          cam.targetPos.add(move);
         } else if (sidestepActive) {
-          sidestepPhase += dt * 1.45;
-          const offset = Math.sin(sidestepPhase) * 0.22;
-          camState.pos.copy(sidestepAnchor).addScaledVector(right, offset);
-          applyCamera();
+          // Calm, motion-sickness-free lateral glide (~10s full cycle, ±16 cm)
+          sidestepPhase += dt * 0.62;
+          const offsetMeters = Math.sin(sidestepPhase) * 0.16;
+          cam.targetPos.copy(sidestepAnchor).addScaledVector(right, offsetMeters);
+          const cm = Math.round(offsetMeters * 100);
+          offsetTextEl.textContent = `${cm >= 0 ? "+" : ""}${cm} cm`;
         }
+
+        // Smooth exponential damping
+        const alpha = 1 - Math.exp(-10 * dt);
+        cam.pos.lerp(cam.targetPos, alpha);
+        cam.yaw += (cam.targetYaw - cam.yaw) * alpha;
+        cam.pitch += (cam.targetPitch - cam.pitch) * alpha;
+        syncCameraImmediate();
 
         renderer.render(scene, camera);
       }
       requestAnimationFrame(animate);
 
-      // Auto-load scene if passed via ?scene= URL parameter
+      // Auto-load scene from ?scene= query parameter (matches preset automatically!)
       const params = new URLSearchParams(window.location.search);
       const sceneParam = params.get("scene");
       if (sceneParam) {
-        loadSplat({ url: sceneParam, label: params.get("name") || sceneParam.split("/").pop() });
+        const matched = DEMOS.find((d) => sceneParam.includes(d.id));
+        if (matched) {
+          loadDemo(matched);
+        } else {
+          loadSplat({ url: sceneParam, label: params.get("name") || sceneParam.split("/").pop() });
+        }
       }
     </script>
   </body>
