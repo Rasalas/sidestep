@@ -1,0 +1,105 @@
+/* Shared by the landing page and the viewer. Yellow tape always means SideStep. */
+@font-face {
+  font-family: "Special Gothic";
+  src: url("./fonts/special-gothic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Special Gothic Expanded";
+  src: url("./fonts/special-gothic-expanded-one.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  --wall: #edf0ee;
+  --ink: #14211d;
+  --muted: #4c5b55;
+  --line: #c5ceca;
+  --tape: #ffd60a;
+  --grey: #a3afa9;
+  --night: #131e1b;
+  --text: "Special Gothic", "Helvetica Neue", sans-serif;
+  --display: "Special Gothic Expanded", "Arial Black", sans-serif;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+.i {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--focus, var(--ink));
+  outline-offset: 3px;
+}
+
+/* The rail: how far the camera stands to the side, in centimetres. */
+.rail {
+  --at: 0.5;
+  position: relative;
+  flex: 1;
+  height: 44px;
+  min-width: 0;
+}
+.rail::before {
+  content: "";
+  position: absolute;
+  inset: 15px 22px;
+  background:
+    linear-gradient(currentColor, currentColor) 50% 100% / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) 50% 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        currentColor 0 1px,
+        transparent 1px calc((100% - 1px) / var(--ticks, 40))
+      )
+      0 100% / 100% 7px no-repeat;
+  opacity: 0.65;
+}
+.rail::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: calc(22px + (100% - 44px) * var(--at));
+  width: 18px;
+  height: 32px;
+  margin-left: -9px;
+  background: var(--tape);
+  box-shadow: 0 0 0 2px var(--ink);
+  pointer-events: none;
+}
+.rail input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.rail:has(:focus-visible)::after {
+  outline: 3px solid var(--focus, var(--ink));
+  outline-offset: 4px;
+}
