@@ -1,0 +1,30 @@
+# Python & environments
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# macOS / OS
+.DS_Store
+*.log
+
+# Large local artifacts, weights & private data
+models/
+weights/
+output/
+scenes/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+
+# Local German raw lab notes archive (never pushed to public repo)
+archive/
+
+# Competing Pages design drafts (only winning docs/ is tracked)
+design-council/

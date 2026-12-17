@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SideStep · Walkable SPZ Viewer</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.min.js",
+          "spark": "./vendor/spark.module.min.js"
+        }
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #0c0f12;
+        --panel: rgba(16, 20, 24, 0.86);
+        --panel-border: rgba(255, 255, 255, 0.12);
+        --text: #f3f5f7;
+        --muted: #9aa6b2;
+        --accent: #38bdf8;
+        --accent-ink: #08121a;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 45%, #16202a 0%, var(--bg) 75%);
+        color: var(--text);
+        font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active { cursor: grabbing; }
+      .bar {
+        position: fixed;
+        left: 16px;
+        right: 16px;
+        top: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .pill {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-radius: 12px;
+        padding: 8px 12px;
+      }
+      .brand {
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        text-decoration: none;
+      }
+      .brand span { color: var(--accent); }
+      .meta {
+        font-size: 12px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      button, .file-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        font: 500 12.5px/1 system-ui, sans-serif;
+        padding: 7px 11px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      button:hover, .file-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+      }
+      button[aria-pressed="true"], .btn-accent {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+      .controls {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100vw - 24px);
+        z-index: 10;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+        padding-left: 4px;
+      }
+      #dropzone {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(12, 15, 18, 0.72);
+        backdrop-filter: blur(6px);
+        z-index: 20;
+        transition: opacity 0.2s ease;
+      }
+      #dropzone.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .drop-card {
+        max-width: 480px;
+        width: calc(100% - 32px);
+        background: #131920;
+        border: 1.5px dashed rgba(56, 189, 248, 0.55);
+        border-radius: 18px;
+        padding: 28px 24px;
+        text-align: center;
+      }
+      .drop-card h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      .drop-card p {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .demo-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      #status {
+        position: fixed;
+        top: 72px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 15;
+        display: none;
+      }
+      #status.show { display: inline-flex; }
+      input[type="file"] { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" tabindex="0" aria-label="Interactive 3D Gaussian Splat Viewer"></canvas>
+
+    <header class="bar">
+      <div class="pill">
+        <a class="brand" href="../index.html">Side<span>Step</span></a>
+        <span class="meta" id="sceneMeta">Drag &amp; drop any .spz or .ply</span>
+      </div>
+      <div class="pill">
+        <button data-demo="../demos/room-42897501.spz" data-name="Room 42897501 (95.7% depth)">Room 42897501</button>
+        <button data-demo="../demos/room-45663113.spz" data-name="Bathroom 45663113 (91.4% depth)">Bathroom</button>
+        <button data-demo="../demos/room-48458660.spz" data-name="Wardrobe 48458660">Wardrobe</button>
+        <label class="file-btn">
+          Open .spz / .ply
+          <input id="fileInput" type="file" accept=".spz,.ply" />
+        </label>
+      </div>
+    </header>
+
+    <div id="status" class="pill meta"></div>
+
+    <div id="dropzone">
+      <div class="drop-card">
+        <h1>Drop a <code>.spz</code> scene anywhere</h1>
+        <p>
+          Runs 100% locally in WebGL at up to 60 FPS — no upload, no server needed.
+          Use <strong>WASD</strong> + mouse drag to walk around, or press <strong>T</strong> for an automatic side-step parallax test.
+        </p>
+        <label class="file-btn btn-accent">
+          Choose local .spz / .ply file
+          <input id="fileInputCard" type="file" accept=".spz,.ply" />
+        </label>
+        <div class="demo-grid">
+          <button data-demo="../demos/room-42897501.spz" data-name="Room 42897501 (95.7% depth)">Load Public Room (95.7%)</button>
+          <button data-demo="../demos/room-45663113.spz" data-name="Bathroom 45663113 (91.4% depth)">Load Bathroom (91.4%)</button>
+          <button data-demo="../demos/room-48458660.spz" data-name="Wardrobe 48458660">Load Wardrobe</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="pill controls">
+      <button id="sidestepBtn" aria-pressed="false" title="Toggle ±20 cm sideways parallax motion (T)">Side-Step Test (T)</button>
+      <button id="flipBtn" title="Flip Y-up / OpenCV orientation (F)">Flip Up (F)</button>
+      <button id="resetBtn" title="Reset viewpoint (R)">Reset (R)</button>
+      <span class="hint">Drag: look · WASD / Arrows: move · Q/E: up/down · Scroll: speed</span>
+    </nav>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { SplatMesh, SparkRenderer } from "spark";
+
+      const canvas = document.getElementById("canvas");
+      const statusEl = document.getElementById("status");
+      const metaEl = document.getElementById("sceneMeta");
+      const dropzone = document.getElementById("dropzone");
+      const sidestepBtn = document.getElementById("sidestepBtn");
+      const flipBtn = document.getElementById("flipBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.02, 200);
+      const spark = new SparkRenderer({ renderer });
+      scene.add(spark);
+
+      const world = new THREE.Group();
+      scene.add(world);
+
+      let activeMesh = null;
+      let flipped = true; // OpenCV / ARKitScenes SPZ convention
+      let speed = 1.6;
+      let sidestepActive = false;
+      let sidestepPhase = 0;
+      let sidestepAnchor = new THREE.Vector3();
+
+      const camState = {
+        pos: new THREE.Vector3(0, 0, 1.4),
+        yaw: 0,
+        pitch: 0,
+      };
+      const defaultState = { pos: new THREE.Vector3(0, 0, 1.4), yaw: 0, pitch: 0 };
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+        statusEl.classList.toggle("show", Boolean(msg));
+      }
+
+      function applyCamera() {
+        camera.position.copy(camState.pos);
+        camera.rotation.order = "YXZ";
+        camera.rotation.y = camState.yaw;
+        camera.rotation.x = camState.pitch;
+      }
+
+      function applyFlip() {
+        world.rotation.x = flipped ? Math.PI : 0;
+      }
+      applyFlip();
+      applyCamera();
+
+      async function loadSplat({ url, fileName, fileBytes, label }) {
+        setStatus(`Loading ${label || fileName || url}…`);
+        dropzone.classList.add("hidden");
+        try {
+          const opts = fileBytes ? { fileName, fileBytes } : { url };
+          const mesh = new SplatMesh(opts);
+          await mesh.initialized;
+
+          if (activeMesh) {
+            world.remove(activeMesh);
+            activeMesh.dispose();
+          }
+          activeMesh = mesh;
+          world.add(mesh);
+
+          // Center camera near scene centroid for immediate interior walkability
+          const box = mesh.getBoundingBox ? mesh.getBoundingBox() : null;
+          if (box && !box.isEmpty()) {
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+            if (flipped) {
+              center.y = -center.y;
+              center.z = -center.z;
+            }
+            defaultState.pos.set(center.x, center.y, center.z + 0.6);
+          } else {
+            defaultState.pos.set(0, 0, 1.2);
+          }
+          defaultState.yaw = 0;
+          defaultState.pitch = 0;
+          camState.pos.copy(defaultState.pos);
+          camState.yaw = 0;
+          camState.pitch = 0;
+          sidestepAnchor.copy(camState.pos);
+          applyCamera();
+
+          const sizeInfo = fileBytes ? ` · ${(fileBytes.byteLength / 1e6).toFixed(2)} MB` : "";
+          metaEl.textContent = `${label || fileName}${sizeInfo}`;
+          setStatus("");
+        } catch (err) {
+          console.error(err);
+          setStatus(`Failed to load scene: ${err.message}`);
+          dropzone.classList.remove("hidden");
+        }
+      }
+
+      async function openLocalFile(file) {
+        if (!file) return;
+        const buf = new Uint8Array(await file.arrayBuffer());
+        await loadSplat({ fileName: file.name, fileBytes: buf, label: file.name });
+      }
+
+      for (const id of ["fileInput", "fileInputCard"]) {
+        document.getElementById(id).addEventListener("change", (e) => openLocalFile(e.target.files?.[0]));
+      }
+
+      document.querySelectorAll("[data-demo]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-demo]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          loadSplat({ url: btn.dataset.demo, label: btn.dataset.name });
+        });
+      });
+
+      // Drag and drop anywhere on page
+      window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("hidden");
+      });
+      window.addEventListener("dragleave", (e) => {
+        if (e.relatedTarget === null && activeMesh) dropzone.classList.add("hidden");
+      });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer?.files?.[0];
+        if (file) openLocalFile(file);
+        else if (activeMesh) dropzone.classList.add("hidden");
+      });
+
+      // Mouse & touch look controls
+      let dragging = false;
+      let lastX = 0;
+      let lastY = 0;
+      canvas.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        camState.yaw -= dx * 0.0032;
+        camState.pitch = Math.max(-1.45, Math.min(1.45, camState.pitch - dy * 0.0032));
+        applyCamera();
+      });
+      canvas.addEventListener("pointerup", () => { dragging = false; });
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        speed = Math.max(0.25, Math.min(8.0, speed * (e.deltaY < 0 ? 1.12 : 0.89)));
+      }, { passive: false });
+
+      const keys = new Set();
+      function toggleSideStep() {
+        sidestepActive = !sidestepActive;
+        sidestepBtn.setAttribute("aria-pressed", String(sidestepActive));
+        if (sidestepActive) {
+          sidestepPhase = 0;
+          sidestepAnchor.copy(camState.pos);
+        }
+      }
+      sidestepBtn.addEventListener("click", toggleSideStep);
+      flipBtn.addEventListener("click", () => {
+        flipped = !flipped;
+        applyFlip();
+      });
+      resetBtn.addEventListener("click", () => {
+        sidestepActive = false;
+        sidestepBtn.setAttribute("aria-pressed", "false");
+        camState.pos.copy(defaultState.pos);
+        camState.yaw = defaultState.yaw;
+        camState.pitch = defaultState.pitch;
+        applyCamera();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "t") { toggleSideStep(); return; }
+        if (k === "f") { flipped = !flipped; applyFlip(); return; }
+        if (k === "r") { resetBtn.click(); return; }
+        keys.add(k);
+      });
+      window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+
+      let prevTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+
+        const forward = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+        const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+        const move = new THREE.Vector3();
+
+        if (keys.has("w") || keys.has("arrowup")) move.add(forward);
+        if (keys.has("s") || keys.has("arrowdown")) move.sub(forward);
+        if (keys.has("d") || keys.has("arrowright")) move.add(right);
+        if (keys.has("a") || keys.has("arrowleft")) move.sub(right);
+        if (keys.has("e") || keys.has(" ")) move.y += 1;
+        if (keys.has("q") || keys.has("shift")) move.y -= 1;
+
+        if (move.lengthSq() > 0) {
+          sidestepActive = false;
+          sidestepBtn.setAttribute("aria-pressed", "false");
+          move.normalize().multiplyScalar(speed * dt);
+          camState.pos.add(move);
+          applyCamera();
+        } else if (sidestepActive) {
+          sidestepPhase += dt * 1.45;
+          const offset = Math.sin(sidestepPhase) * 0.22;
+          camState.pos.copy(sidestepAnchor).addScaledVector(right, offset);
+          applyCamera();
+        }
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+
+      // Auto-load scene if passed via ?scene= URL parameter
+      const params = new URLSearchParams(window.location.search);
+      const sceneParam = params.get("scene");
+      if (sceneParam) {
+        loadSplat({ url: sceneParam, label: params.get("name") || sceneParam.split("/").pop() });
+      }
+    </script>
+  </body>
+</html>

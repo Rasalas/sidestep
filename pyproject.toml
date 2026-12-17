@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sidestep"
+version = "0.1.0"
+description = "Handheld phone video to walkable <10 MB 3D Gaussian scenes in ~29 seconds — plus epipolar parallax diagnostics and browser drag-and-drop SPZ viewer."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Torben Buck" }]
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.8",
+]
+reconstruct = [
+  "torch>=2.4",
+  "pillow>=10.4",
+  "opencv-python-headless>=4.10",
+  "scipy>=1.13",
+]
+
+[project.scripts]
+sidestep = "sidestep.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sidestep"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
