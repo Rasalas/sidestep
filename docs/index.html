@@ -58,6 +58,12 @@
           <input id="offset" type="range" min="-20" max="20" step="0.5" value="0" aria-label="Step sideways, in centimetres" />
         </div>
         <output id="cm" class="num" for="offset">Step sideways</output>
+        <div class="speed-group" role="group" aria-label="Playback speed">
+          <button type="button" class="spd" data-speed="0.25" aria-pressed="false">0.25×</button>
+          <button type="button" class="spd" data-speed="0.5" aria-pressed="true">0.5×</button>
+          <button type="button" class="spd" data-speed="0.75" aria-pressed="false">0.75×</button>
+          <button type="button" class="spd" data-speed="1" aria-pressed="false">1×</button>
+        </div>
       </div>
 
       <div class="lead">
@@ -67,9 +73,9 @@
           plays at up to 60&nbsp;FPS in a browser tab.
         </p>
         <div class="go">
-          <a class="btn" href="./viewer/index.html?scene=../demos/room-47204573.spz">Walk into this room <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
-          <a class="link" href="./viewer/index.html">Choose from 6 rooms <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
           <a class="link" href="https://github.com/Rasalas/sidestep/blob/main/REPORT.md">Read the report <svg class="i" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a>
+          <a class="link" href="./viewer/index.html">Choose from 6 rooms <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          <a class="btn" href="./viewer/index.html?scene=../demos/room-47204573.spz">Walk into this room <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
         </div>
       </div>
 

@@ -187,8 +187,38 @@ h1 .tape:nth-child(3) {
   margin-left: -12px;
 }
 .walkrail output {
-  min-width: 8.2em;
+  min-width: 7.4em;
   text-align: right;
+}
+.speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 10px;
+  margin-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.walkrail .spd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 7px;
+  border-radius: 4px;
+  font: 600 12px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: rgba(242, 245, 243, 0.62);
+  background: transparent;
+}
+.walkrail .spd:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.walkrail .spd[aria-pressed="true"] {
+  background: var(--tape);
+  color: var(--ink);
 }
 .lead {
   display: grid;
@@ -679,6 +709,9 @@ footer nav a {
   footer {
     grid-template-columns: minmax(0, 1fr);
   }
+  .go .btn {
+    order: -1;
+  }
   .run,
   .pilot > div {
     grid-template-columns: minmax(0, 1fr);
@@ -750,7 +783,14 @@ footer nav a {
     font-size: 14px;
   }
   .walkrail output {
-    min-width: 6.6em;
+    min-width: 6.2em;
+  }
+  .speed-group {
+    padding-left: 6px;
+    margin-left: 2px;
+  }
+  .walkrail .spd[data-speed="0.75"] {
+    display: none;
   }
   .btn {
     width: 100%;
