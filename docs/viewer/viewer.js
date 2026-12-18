@@ -35,14 +35,14 @@ const up = new THREE.Vector3(0, 1, 0);
 const base = new THREE.Vector3();
 const vel = new THREE.Vector3();
 
-// All 6 curated public ARKitScenes reconstructions
+// All 6 curated public ARKitScenes reconstructions (exact perspectives saved in presets.json)
 const ROOMS = [
-  { id: "47895341", name: "Home Office", score: "81.5% blind", size: "9.6 MB", turn: 0.0, pitch: -0.05 },
-  { id: "48458481", name: "Kitchen", score: "98.7% depth", size: "9.6 MB", turn: -0.16, pitch: -0.1 },
-  { id: "47332000", name: "Stairway", score: "93.9% depth", size: "9.4 MB", turn: 0.0, pitch: -0.06 },
-  { id: "45663113", name: "Bathroom", score: "91.4% depth", size: "9.6 MB", turn: 0.12, turnTall: 0.42, pitch: -0.15 },
-  { id: "47204573", name: "Living Room", score: "87.7% depth", size: "9.6 MB", turn: 0.0, pitch: -0.08 },
-  { id: "48458660", name: "Bedroom", score: "Side-step pilot", size: "9.6 MB", turn: 0.38, pitch: -0.08 },
+  { id: "47204573", name: "Living Room", score: "87.7% depth", size: "9.6 MB" },
+  { id: "48458481", name: "Kitchen", score: "98.7% depth", size: "9.6 MB" },
+  { id: "47332000", name: "Modern Bath", score: "93.9% depth", size: "9.4 MB" },
+  { id: "45663113", name: "Bathroom", score: "91.4% depth", size: "9.6 MB" },
+  { id: "47895341", name: "Home Office", score: "81.5% depth", size: "9.6 MB" },
+  { id: "48458660", name: "Bedroom", score: "Side-step pilot", size: "9.6 MB" },
 ].map((r) => ({
   ...r,
   thumb: `../assets/room-${r.id}-800.webp`,
@@ -214,15 +214,10 @@ function resetView() {
   vel.set(0, 0, 0);
   if (preset) {
     mesh.quaternion.fromArray(preset.quat).normalize();
-    const dx = preset.target[0] - preset.pos[0];
-    const dz = preset.target[2] - preset.pos[2];
-    const baseYaw = Math.atan2(-dx, -dz);
-    const meta = currentRoomId ? ROOM_BY_ID[currentRoomId] : null;
-    const tall = window.innerWidth < window.innerHeight * 0.8;
-    if (meta) {
+    if (typeof preset.yaw === "number" && typeof preset.pitch === "number") {
       base.fromArray(preset.pos);
-      look.yaw = look.targetYaw = baseYaw + ((tall && meta.turnTall) || meta.turn || 0);
-      look.pitch = look.targetPitch = meta.pitch ?? -0.08;
+      look.yaw = look.targetYaw = preset.yaw;
+      look.pitch = look.targetPitch = preset.pitch;
       camera.position.copy(base);
       camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
     } else {
@@ -595,9 +590,9 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
 
-  // Standard first-person camera look (matches FPS Free Look!)
-  look.targetYaw -= dx * 0.0038;
-  look.targetPitch = THREE.MathUtils.clamp(look.targetPitch - dy * 0.0038, -1.48, 1.48);
+  // Standard first-person camera look (matches Raumspur walk.js & FPS Free Look)
+  look.targetYaw -= dx * 0.0028;
+  look.targetPitch = THREE.MathUtils.clamp(look.targetPitch - dy * 0.0028, -1.48, 1.48);
 });
 
 function releasePointer(e) {
@@ -614,8 +609,9 @@ canvas.addEventListener(
   (e) => {
     e.preventDefault();
     if (!mesh || !galleryEl.hidden) return;
-    camera.getWorldDirection(tmpForward);
-    base.addScaledVector(tmpForward, THREE.MathUtils.clamp(-e.deltaY * 0.0022, -0.38, 0.38));
+    // Stay strictly on eye-height plane (never fly into ceiling/floor while scrolling!)
+    tmpForward.set(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
+    base.addScaledVector(tmpForward, THREE.MathUtils.clamp(-e.deltaY * 0.0014, -0.22, 0.22));
   },
   { passive: false },
 );
@@ -635,7 +631,8 @@ function animate(time) {
   const moveFwd = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0) + stickVec.y;
   const moveUp = (keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0);
 
-  const walkSpeed = keys.has("shift") ? 2.2 : 1.15;
+  // Calm interior walking pace (matches Raumspur 0.6–0.75 m/s feel)
+  const walkSpeed = keys.has("shift") ? 1.55 : 0.72;
   tmpRight.set(Math.cos(look.yaw), 0, -Math.sin(look.yaw));
   tmpForward.set(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
 
