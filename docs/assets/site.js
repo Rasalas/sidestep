@@ -9,7 +9,7 @@ const rail = $("#rail");
 const readout = $("#cm");
 const button = $("#play");
 const REACH = 20;
-const LENGTH = 226 / 24;
+const LENGTH = 112 / 12;
 let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let visible = true;
 let target = null;
@@ -73,6 +73,28 @@ new IntersectionObserver(([entry]) => {
   visible = entry.isIntersecting;
   sync();
 }).observe(film);
+
+// Hover-oscillation on room cards: lazy-load lightweight ~200 KB MP4 only on hover/focus
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!reducedMotion) {
+  for (const card of document.querySelectorAll(".rooms a")) {
+    const vid = card.querySelector("video.hover-film");
+    if (!vid) continue;
+    const start = () => {
+      card.classList.add("is-hovering");
+      if (!vid.src && vid.dataset.src) vid.src = vid.dataset.src;
+      vid.play().then(() => vid.classList.add("ready")).catch(() => {});
+    };
+    const stop = () => {
+      card.classList.remove("is-hovering");
+      vid.pause();
+    };
+    card.addEventListener("pointerenter", start);
+    card.addEventListener("pointerleave", stop);
+    card.addEventListener("focusin", start);
+    card.addEventListener("focusout", stop);
+  }
+}
 
 // One cell per SideStep run: 10 to reach the low end of the range, 41 for the high end.
 for (const row of document.querySelectorAll("[data-cells]"))

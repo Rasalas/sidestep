@@ -2,7 +2,13 @@
 
 **Turning handheld phone video into walkable `<10 MB` 3D Gaussian scenes in ~29 seconds — and what 110+ experiments taught us about why stepping sideways breaks 3D vision.**
 
-> **Project Page & Live Public Demos:** `https://rasalas.github.io/sidestep/` *(GitHub Pages — includes zero-install browser drag-and-drop `.spz` viewing)*
+<p align="center">
+  <img src="docs/assets/sidestep-demo.gif" alt="SideStep 3D Gaussian scene oscillating ±20 cm sideways — real ARKitScenes room #47895341 reconstructed in 29s into a 9.6 MB SPZ file" width="720" />
+  <br />
+  <sub><em>Real 3D Gaussian Splatting output (ARKitScenes blind room #47895341 · 9.6 MB <code>.spz</code> · built in 29 s on RTX 4060 Ti · plays at 60 FPS in browser).</em></sub>
+</p>
+
+> **Project Page & 6 Walkable Live Demos:** `https://rasalas.github.io/sidestep/` *(GitHub Pages — includes zero-install browser drag-and-drop `.spz` viewing)*
 >
 > **Full Technical Report (with epipolar derivations & failure catalog):** [`REPORT.md`](./REPORT.md) · **Compact Experiment Ledger:** [`LEDGER.md`](./LEDGER.md)
 

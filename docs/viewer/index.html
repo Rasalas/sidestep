@@ -31,30 +31,65 @@
       aria-label="Walkable 3D Gaussian room. Use WASD or touch joystick to walk and drag to look around."
     ></canvas>
 
-    <!-- Top floating Raumspur/Astra glass bars -->
+    <!-- Top Floating Raumspur/Astra Glass Bars with Thumbnail Room Picker -->
     <header>
-      <div class="glass">
+      <div class="glass top-left">
         <a href="../" title="Back to SideStep" aria-label="Back to SideStep">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m12 19-7-7 7-7" />
             <path d="M19 12H5" />
           </svg>
         </a>
-        <label class="room-select" title="Switch room">
-          <span id="name">Kitchen</span>
-          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-          <select id="rooms" aria-label="Switch room">
-            <option value="" disabled>Choose a room</option>
-            <option value="48458481">Kitchen</option>
-            <option value="45663113">Bathroom</option>
-            <option value="48458660">Bedroom</option>
-          </select>
-        </label>
+        <div class="picker-wrap">
+          <button
+            id="pickerBtn"
+            type="button"
+            class="picker-trigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            title="Switch room"
+          >
+            <img id="pickerThumb" class="picker-thumb" alt="" hidden />
+            <span id="name">Choose a room</span>
+            <svg class="icon icon-sm chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div id="pickerMenu" class="glass picker-menu" role="listbox" aria-label="Choose a room" hidden>
+            <div id="pickerList" class="picker-list"></div>
+            <div class="picker-foot">
+              <button id="showGalleryBtn" type="button">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="7" height="7" x="3" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="14" rx="1" />
+                  <rect width="7" height="7" x="3" y="14" rx="1" />
+                </svg>
+                <span>All 6 rooms</span>
+              </button>
+              <button id="pickerOpenLocal" type="button">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" x2="12" y1="3" y2="15" />
+                </svg>
+                <span>Open local .spz</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="glass">
+        <button id="galleryTopBtn" type="button" title="Browse all 6 rooms" aria-label="Browse all 6 rooms">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="14" rx="1" />
+            <rect width="7" height="7" x="3" y="14" rx="1" />
+          </svg>
+          <span>Rooms</span>
+        </button>
         <button id="open" type="button" title="Open local .spz or .ply" aria-label="Open local .spz or .ply">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
@@ -73,8 +108,38 @@
 
     <input id="fileInput" hidden type="file" accept=".spz,.ply" />
 
+    <!-- Prominent Visual 6-Room Gallery Overlay (shown when opening /viewer/ or clicking Rooms) -->
+    <section id="gallery" aria-label="Choose a room to walk inside" hidden>
+      <div class="gallery-sheet glass">
+        <div class="gallery-head">
+          <div>
+            <h1>Walk a room</h1>
+            <p>Choose any of six public ARKitScenes reconstructions (~9.6&nbsp;MB each) or drop your own local <code>.spz</code> / <code>.ply</code>.</p>
+          </div>
+          <button id="galleryClose" type="button" aria-label="Close room chooser" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="galleryGrid" class="gallery-grid"></div>
+        <div class="gallery-foot">
+          <button id="galleryOpenFile" type="button" class="btn-accent">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+            <span>Open or drop local .spz / .ply</span>
+          </button>
+          <span class="gallery-note">100% client-side WebGL · Local files never leave your device</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Streaming progress card -->
-    <div id="status" class="glass" role="status" aria-live="polite">
+    <div id="status" class="glass" role="status" aria-live="polite" hidden>
       <span id="statusText">Preparing viewer…</span>
       <progress id="progress" max="1"></progress>
       <button id="statusOpen" type="button" hidden>Choose a file</button>
@@ -104,7 +169,7 @@
       <span>FPS Walk active · Move mouse to look, WASD to walk · Press <kbd>Esc</kbd> to release</span>
     </div>
 
-    <!-- Desktop Game Walk Cluster (WASD + Q/E) — clickable & live keyboard feedback -->
+    <!-- Desktop Game Walk Cluster (WASD + Q/E) -->
     <div id="walkCluster" class="glass" aria-label="Walk controls" hidden>
       <div class="key-grid">
         <button type="button" class="kbtn ksub" data-key="q" title="Move down (Q)">Q<span>Down</span></button>
@@ -136,7 +201,7 @@
       </div>
     </div>
 
-    <!-- Bottom Center Floating Controls Pill (Astra minimal style) -->
+    <!-- Bottom Center Floating Controls Pill -->
     <footer id="footer" hidden>
       <p id="hint">Walk with WASD · Drag to look · Double-click for FPS mode</p>
       <nav class="glass" aria-label="Scene actions">

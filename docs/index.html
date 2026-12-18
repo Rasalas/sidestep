@@ -39,10 +39,10 @@
           <source media="(max-width: 640px)" srcset="./assets/step-900.webp" />
           <img
             src="./assets/step-1600.webp"
-            width="1600"
-            height="800"
+            width="1280"
+            height="720"
             fetchpriority="high"
-            alt="A bedroom rebuilt by SideStep: a denim jumpsuit on a wardrobe, a guitar, an open door to the hall, and a pine dresser in front."
+            alt="A home office rebuilt by SideStep: turquoise accent wall, dual-monitor desk, white chair, open wooden door, and bookshelves."
           />
         </picture>
         <video id="film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
@@ -67,30 +67,61 @@
           plays at up to 60&nbsp;FPS in a browser tab.
         </p>
         <div class="go">
-          <a class="btn" href="./viewer/index.html?scene=../demos/room-48458660.spz&amp;view=door">Walk into this room <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          <a class="btn" href="./viewer/index.html?scene=../demos/room-47895341.spz">Walk into this room <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          <a class="link" href="./viewer/index.html">Choose from 6 rooms <svg class="i" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
           <a class="link" href="https://github.com/Rasalas/sidestep/blob/main/REPORT.md">Read the report <svg class="i" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a>
         </div>
       </div>
 
       <section id="rooms">
-        <h2>Three rooms you can walk around in</h2>
+        <h2>Six rooms you can walk around in</h2>
         <div class="rooms">
+          <a href="./viewer/index.html?scene=../demos/room-47895341.spz">
+            <figure>
+              <img src="./assets/room-47895341-800.webp" width="720" height="540" loading="lazy" alt="Home office with turquoise wall, dual-monitor desk, white chair and open wooden door." />
+              <video class="hover-film" muted loop playsinline preload="none" data-src="./assets/room-47895341-step.mp4" aria-hidden="true"></video>
+            </figure>
+            <p><b>Home Office</b> <span class="num">81.5% blind · hero clip</span> <span class="small num">9.6 MB</span></p>
+          </a>
           <a href="./viewer/index.html?scene=../demos/room-48458481.spz">
-            <figure><img src="./assets/room-48458481.webp" width="1600" height="1000" loading="lazy" alt="Kitchen counter with a slow cooker, a microwave and chalkboard labels on the wall." /></figure>
+            <figure>
+              <img src="./assets/room-48458481-800.webp" width="720" height="540" loading="lazy" alt="Kitchen counter with a slow cooker, a microwave and chalkboard labels on the wall." />
+              <video class="hover-film" muted loop playsinline preload="none" data-src="./assets/room-48458481-step.mp4" aria-hidden="true"></video>
+            </figure>
             <p><b>Kitchen</b> <span class="num">98.7% of depth correct</span> <span class="small num">9.6 MB</span></p>
           </a>
+          <a href="./viewer/index.html?scene=../demos/room-47332000.spz">
+            <figure>
+              <img src="./assets/room-47332000-800.webp" width="720" height="540" loading="lazy" alt="Bright doorway looking onto a wooden staircase, hallway spotlights and stone counter with flowers." />
+              <video class="hover-film" muted loop playsinline preload="none" data-src="./assets/room-47332000-step.mp4" aria-hidden="true"></video>
+            </figure>
+            <p><b>Stairway</b> <span class="num">93.9% of depth correct</span> <span class="small num">9.4 MB</span></p>
+          </a>
           <a href="./viewer/index.html?scene=../demos/room-45663113.spz">
-            <figure><img src="./assets/room-45663113-800.webp" width="800" height="500" loading="lazy" alt="Bathroom with a sink, tiled floor and a wooden door that stands open." /></figure>
+            <figure>
+              <img src="./assets/room-45663113-800.webp" width="720" height="540" loading="lazy" alt="Bathroom with a sink, tiled floor and a wooden door that stands open." />
+              <video class="hover-film" muted loop playsinline preload="none" data-src="./assets/room-45663113-step.mp4" aria-hidden="true"></video>
+            </figure>
             <p><b>Bathroom</b> <span class="num">91.4% of depth correct</span> <span class="small num">9.6 MB</span></p>
           </a>
+          <a href="./viewer/index.html?scene=../demos/room-47204573.spz">
+            <figure>
+              <img src="./assets/room-47204573-800.webp" width="720" height="540" loading="lazy" alt="Solid oak sideboard with miniature figurines beside a bright living room window." />
+              <video class="hover-film" muted loop playsinline preload="none" data-src="./assets/room-47204573-step.mp4" aria-hidden="true"></video>
+            </figure>
+            <p><b>Living Room</b> <span class="num">87.7% of depth correct</span> <span class="small num">9.6 MB</span></p>
+          </a>
           <a href="./viewer/index.html?scene=../demos/room-48458660.spz">
-            <figure><img src="./assets/room-48458660-800.webp" width="800" height="500" loading="lazy" alt="Bedroom desk under posters and yellow sticky notes." /></figure>
-            <p><b>Bedroom</b> <span>the room in the clip above</span> <span class="small num">9.6 MB</span></p>
+            <figure>
+              <img src="./assets/room-48458660-800.webp" width="720" height="540" loading="lazy" alt="Bedroom desk under posters and yellow sticky notes." />
+              <video class="hover-film" muted loop playsinline preload="none" data-src="./assets/room-48458660-step.mp4" aria-hidden="true"></video>
+            </figure>
+            <p><b>Bedroom</b> <span>side-step pilot room</span> <span class="small num">9.6 MB</span></p>
           </a>
         </div>
         <p class="small prose" style="margin-top: 20px">
-          Every picture on this page is a render of one of these files. The recordings come from
-          Apple's public ARKitScenes dataset. The scene files only download when you open a room.
+          Hover any room to preview its sideways parallax, or click to walk inside. Every clip and image on this page
+          is rendered directly from these public ARKitScenes <code>.spz</code> files — the 9.6&nbsp;MB scenes only download when opened.
         </p>
       </section>
 

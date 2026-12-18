@@ -4,7 +4,14 @@ import { SparkRenderer, SplatMesh } from "spark";
 const $ = (s) => document.querySelector(s);
 const canvas = $("#canvas");
 const cover = $("#cover");
-const rooms = $("#rooms");
+const nameEl = $("#name");
+const pickerBtn = $("#pickerBtn");
+const pickerThumb = $("#pickerThumb");
+const pickerMenu = $("#pickerMenu");
+const pickerList = $("#pickerList");
+const galleryEl = $("#gallery");
+const galleryGrid = $("#galleryGrid");
+const galleryClose = $("#galleryClose");
 const statusEl = $("#status");
 const statusText = $("#statusText");
 const statusOpen = $("#statusOpen");
@@ -28,19 +35,20 @@ const up = new THREE.Vector3(0, 1, 0);
 const base = new THREE.Vector3();
 const vel = new THREE.Vector3();
 
-// Room metadata matching Fable landing page & verified upright curated angles
-const ROOM_META = {
-  "48458481": { name: "Kitchen", poster: "../assets/room-48458481.webp", turn: -0.16, pitch: -0.1 },
-  "45663113": { name: "Bathroom", poster: "../assets/room-45663113.webp", turn: 0.12, turnTall: 0.42, pitch: -0.15 },
-  "48458660": { name: "Bedroom", poster: "../assets/room-48458660.webp", turn: 0.38, pitch: -0.08 },
-};
-// Exact hero-video doorway angle when arriving via "Walk into this room" (&view=door)
-const DOOR_VIEW = {
-  pos: [4.5, 0.3, 1.3],
-  turn: 3.4715,
-  pitch: -0.16,
-  poster: "../assets/room-48458660-door.webp",
-};
+// All 6 curated public ARKitScenes reconstructions
+const ROOMS = [
+  { id: "47895341", name: "Home Office", score: "81.5% blind", size: "9.6 MB", turn: 0.0, pitch: -0.05 },
+  { id: "48458481", name: "Kitchen", score: "98.7% depth", size: "9.6 MB", turn: -0.16, pitch: -0.1 },
+  { id: "47332000", name: "Stairway", score: "93.9% depth", size: "9.4 MB", turn: 0.0, pitch: -0.06 },
+  { id: "45663113", name: "Bathroom", score: "91.4% depth", size: "9.6 MB", turn: 0.12, turnTall: 0.42, pitch: -0.15 },
+  { id: "47204573", name: "Living Room", score: "87.7% depth", size: "9.6 MB", turn: 0.0, pitch: -0.08 },
+  { id: "48458660", name: "Bedroom", score: "Side-step pilot", size: "9.6 MB", turn: 0.38, pitch: -0.08 },
+].map((r) => ({
+  ...r,
+  thumb: `../assets/room-${r.id}-800.webp`,
+  poster: `../assets/room-${r.id}.webp`,
+}));
+const ROOM_BY_ID = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 250);
 camera.rotation.order = "YXZ";
@@ -49,7 +57,6 @@ const scene = new THREE.Scene();
 let mesh = null;
 let preset = null;
 let currentRoomId = null;
-let currentDoorView = false;
 let axisIdx = 0;
 let sideStepOn = false;
 let sideStepElapsed = 0;
@@ -57,12 +64,119 @@ let sideStepOffset = 0;
 let activeRequest = null;
 let renderer = null;
 
-// Smooth look target for silky game-feel inertia
 const look = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0 };
-// Analog 360° touch thumbstick vector (-1..1)
 const stickVec = { x: 0, y: 0, pointerId: null };
-
 const AXES = ["+Y", "+Z", "-Y", "-Z", "+X", "-X"];
+
+/* Build Top-Left Thumbnail Dropdown & Full 6-Room Gallery */
+function buildRoomUI() {
+  pickerList.innerHTML = "";
+  galleryGrid.innerHTML = "";
+  for (const r of ROOMS) {
+    // Dropdown row with crisp thumbnail
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "picker-item";
+    item.role = "option";
+    item.dataset.id = r.id;
+    item.setAttribute("aria-selected", "false");
+    item.innerHTML = `
+      <img src="${r.thumb}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+      <span class="picker-item-meta">
+        <span class="picker-item-name">${r.name}</span>
+        <span class="picker-item-sub">${r.score} · ${r.size}</span>
+      </span>
+    `;
+    item.onclick = () => {
+      closePicker();
+      hideGallery();
+      loadScene(r.id);
+    };
+    pickerList.appendChild(item);
+
+    // Big prominent gallery card
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "gallery-card";
+    card.dataset.id = r.id;
+    card.innerHTML = `
+      <div class="gallery-card-media">
+        <img src="${r.thumb}" alt="${r.name}" onerror="this.style.visibility='hidden'" />
+        <span class="gallery-badge">${r.score}</span>
+      </div>
+      <div class="gallery-card-body">
+        <span class="gallery-card-title">${r.name}</span>
+        <span class="gallery-card-size">${r.size}</span>
+      </div>
+    `;
+    card.onclick = () => {
+      hideGallery();
+      loadScene(r.id);
+    };
+    galleryGrid.appendChild(card);
+  }
+}
+
+function syncActiveRoomUI(id, customLabel) {
+  const room = id ? ROOM_BY_ID[id] : null;
+  nameEl.textContent = customLabel || (room ? room.name : "Choose a room");
+  if (room) {
+    pickerThumb.src = room.thumb;
+    pickerThumb.hidden = false;
+    pickerThumb.onerror = () => {
+      pickerThumb.hidden = true;
+    };
+  } else {
+    pickerThumb.hidden = true;
+  }
+  pickerList.querySelectorAll(".picker-item").forEach((el) => {
+    el.setAttribute("aria-selected", String(el.dataset.id === id));
+  });
+  galleryGrid.querySelectorAll(".gallery-card").forEach((el) => {
+    el.classList.toggle("active", el.dataset.id === id);
+  });
+}
+
+function openPicker() {
+  pickerMenu.hidden = false;
+  pickerBtn.setAttribute("aria-expanded", "true");
+}
+function closePicker() {
+  pickerMenu.hidden = true;
+  pickerBtn.setAttribute("aria-expanded", "false");
+}
+pickerBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (pickerMenu.hidden) openPicker();
+  else closePicker();
+};
+document.addEventListener("click", (e) => {
+  if (!pickerMenu.hidden && !pickerMenu.contains(e.target) && !pickerBtn.contains(e.target)) {
+    closePicker();
+  }
+});
+
+function showGallery() {
+  closePicker();
+  keys.clear();
+  syncKeyVisuals();
+  galleryClose.hidden = !mesh;
+  galleryEl.hidden = false;
+}
+function hideGallery() {
+  galleryEl.hidden = true;
+}
+$("#galleryTopBtn").onclick = () => {
+  if (galleryEl.hidden) showGallery();
+  else if (mesh) hideGallery();
+};
+$("#showGalleryBtn").onclick = showGallery;
+galleryClose.onclick = hideGallery;
+$("#galleryOpenFile").onclick = () => fileInput.click();
+$("#pickerOpenLocal").onclick = () => {
+  closePicker();
+  fileInput.click();
+};
 
 function showNotice(message, ratio = null, showFileBtn = false) {
   statusEl.hidden = false;
@@ -103,22 +217,17 @@ function resetView() {
     const dx = preset.target[0] - preset.pos[0];
     const dz = preset.target[2] - preset.pos[2];
     const baseYaw = Math.atan2(-dx, -dz);
-    const meta = currentRoomId ? ROOM_META[currentRoomId] : null;
+    const meta = currentRoomId ? ROOM_BY_ID[currentRoomId] : null;
     const tall = window.innerWidth < window.innerHeight * 0.8;
-    if (currentDoorView) {
-      base.fromArray(DOOR_VIEW.pos);
-      look.yaw = look.targetYaw = baseYaw + DOOR_VIEW.turn;
-      look.pitch = look.targetPitch = DOOR_VIEW.pitch;
-    } else if (meta) {
+    if (meta) {
       base.fromArray(preset.pos);
       look.yaw = look.targetYaw = baseYaw + ((tall && meta.turnTall) || meta.turn || 0);
-      look.pitch = look.targetPitch = meta.pitch ?? -0.1;
+      look.pitch = look.targetPitch = meta.pitch ?? -0.08;
+      camera.position.copy(base);
+      camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
     } else {
       applyPoseFromTarget(preset.pos, preset.target);
-      return;
     }
-    camera.position.copy(base);
-    camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
   } else {
     const [sign, letter] = AXES[axisIdx];
     const normal = new THREE.Vector3();
@@ -182,18 +291,17 @@ function showCover(src) {
   };
 }
 
-async function loadScene(id, file, opts = {}) {
+async function loadScene(id, file = null, opts = {}) {
   activeRequest?.abort();
   activeRequest = new AbortController();
   const { signal } = activeRequest;
 
   const customUrl = opts.customUrl || null;
-  const meta = id ? ROOM_META[id] : null;
+  const meta = id ? ROOM_BY_ID[id] : null;
   const label = file ? file.name : opts.label || (meta ? meta.name : "Scene");
-  rooms.value = id && meta ? id : "";
-  $("#name").textContent = label;
-  currentDoorView = Boolean(!file && !customUrl && id === "48458660" && opts.door);
-  showCover(file || customUrl ? null : currentDoorView ? DOOR_VIEW.poster : meta?.poster);
+  hideGallery();
+  syncActiveRoomUI(meta ? id : null, meta ? null : label);
+  showCover(file || customUrl ? null : meta?.poster);
   showNotice(file ? "Reading local file…" : "Loading " + label + "…");
 
   let next = null;
@@ -226,7 +334,7 @@ async function loadScene(id, file, opts = {}) {
     mesh = next;
     scene.add(mesh);
     preset = pose;
-    currentRoomId = id || null;
+    currentRoomId = meta ? id : null;
     axisIdx = 0;
     resetView();
     setSideStep(Boolean(opts.step));
@@ -252,7 +360,7 @@ async function loadScene(id, file, opts = {}) {
     if (!customUrl) {
       const nextUrl = file
         ? "?local"
-        : "?scene=../demos/room-" + id + ".spz" + (currentDoorView ? "&view=door" : "") + (opts.step ? "&step" : "");
+        : "?scene=../demos/room-" + id + ".spz" + (opts.step ? "&step" : "");
       history.replaceState(null, "", nextUrl);
     }
     canvas.focus({ preventScroll: true });
@@ -260,8 +368,7 @@ async function loadScene(id, file, opts = {}) {
     if (signal.aborted) return;
     if (next && next !== mesh) next.dispose();
     cover.hidden = true;
-    rooms.value = "";
-    $("#name").textContent = "Choose room";
+    syncActiveRoomUI(null, "Choose a room");
     showNotice("Could not open this scene. Select a room or drop a valid .spz / .ply file.", null, true);
   }
 }
@@ -275,10 +382,7 @@ function openLocalFile(file) {
   loadScene("", file);
 }
 
-/* Top bar & file events */
-rooms.onchange = () => {
-  if (rooms.value) loadScene(rooms.value, null, { door: false, step: false });
-};
+/* File & Drag-Drop */
 $("#open").onclick = statusOpen.onclick = () => fileInput.click();
 fileInput.onchange = (e) => {
   openLocalFile(e.target.files?.[0]);
@@ -357,7 +461,12 @@ function normalizeKey(e) {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (!mesh || e.target === rooms || helpDialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") {
+    closePicker();
+    if (!galleryEl.hidden && mesh) hideGallery();
+    return;
+  }
+  if (!mesh || !galleryEl.hidden || helpDialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = normalizeKey(e);
   if (!e.repeat && k === "t") {
     setSideStep(!sideStepOn);
@@ -374,8 +483,7 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => {
-  const k = normalizeKey(e);
-  keys.delete(k);
+  keys.delete(normalizeKey(e));
   syncKeyVisuals();
 });
 window.addEventListener("blur", () => {
@@ -383,7 +491,6 @@ window.addEventListener("blur", () => {
   syncKeyVisuals();
 });
 
-/* Clickable / holdable WASD & mobile elevation buttons */
 document.querySelectorAll("[data-key]").forEach((btn) => {
   const k = btn.dataset.key;
   const start = (e) => {
@@ -402,7 +509,7 @@ document.querySelectorAll("[data-key]").forEach((btn) => {
   btn.addEventListener("lostpointercapture", stop);
 });
 
-/* Analog 360° Mobile Touch Thumbstick (independent pointerId for dual-thumb play!) */
+/* Analog 360° Mobile Touch Thumbstick */
 const STICK_MAX = 36;
 function updateStick(clientX, clientY) {
   const rect = stickEl.getBoundingClientRect();
@@ -416,7 +523,7 @@ function updateStick(clientX, clientY) {
     dy = (dy / dist) * STICK_MAX;
   }
   stickVec.x = dx / STICK_MAX;
-  stickVec.y = -dy / STICK_MAX; // up on stick = walk forward
+  stickVec.y = -dy / STICK_MAX;
   stickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
 }
 function resetStick() {
@@ -443,13 +550,14 @@ stickEl.addEventListener("pointercancel", (e) => {
   if (e.pointerId === stickVec.pointerId) resetStick();
 });
 
-/* Canvas Pointer Look (multi-touch safe: works simultaneously with left thumbstick!) */
+/* Canvas Pointer Look — standard non-inverted camera look (drag right -> look right, drag up -> look up) */
 const activePointers = new Map();
 let lastPinchDist = null;
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerId === stickVec.pointerId) return;
+  closePicker();
   canvas.setPointerCapture(e.pointerId);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
   if (activePointers.size === 2) {
@@ -479,7 +587,6 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
 
-  // Right-click or middle-click drags strafe/pan like a 3D viewport
   if (prev.button === 2 || prev.button === 1) {
     const yaw = look.targetYaw;
     const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -488,9 +595,9 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
 
-  // Natural grab-and-look
-  look.targetYaw += dx * 0.0038;
-  look.targetPitch = THREE.MathUtils.clamp(look.targetPitch + dy * 0.0038, -1.48, 1.48);
+  // Standard first-person camera look (matches FPS Free Look!)
+  look.targetYaw -= dx * 0.0038;
+  look.targetPitch = THREE.MathUtils.clamp(look.targetPitch - dy * 0.0038, -1.48, 1.48);
 });
 
 function releasePointer(e) {
@@ -500,14 +607,13 @@ function releasePointer(e) {
 canvas.addEventListener("pointerup", releasePointer);
 canvas.addEventListener("pointercancel", releasePointer);
 
-/* Mouse wheel walks smoothly forward / back along look direction */
 const tmpForward = new THREE.Vector3();
 const tmpRight = new THREE.Vector3();
 canvas.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    if (!mesh) return;
+    if (!mesh || !galleryEl.hidden) return;
     camera.getWorldDirection(tmpForward);
     base.addScaledVector(tmpForward, THREE.MathUtils.clamp(-e.deltaY * 0.0022, -0.38, 0.38));
   },
@@ -521,12 +627,10 @@ function animate(time) {
   prevTime = time;
   if (!mesh) return;
 
-  // Smooth look inertia
   look.yaw = THREE.MathUtils.damp(look.yaw, look.targetYaw, 14, dt);
   look.pitch = THREE.MathUtils.damp(look.pitch, look.targetPitch, 14, dt);
   camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
 
-  // Combine keyboard WASD + analog touch thumbstick
   const moveRight = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + stickVec.x;
   const moveFwd = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0) + stickVec.y;
   const moveUp = (keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0);
@@ -542,13 +646,11 @@ function animate(time) {
   targetVel.multiplyScalar(walkSpeed);
   targetVel.y = moveUp * walkSpeed * 0.85;
 
-  // Smooth game acceleration & deceleration
   vel.x = THREE.MathUtils.damp(vel.x, targetVel.x, 10, dt);
   vel.y = THREE.MathUtils.damp(vel.y, targetVel.y, 10, dt);
   vel.z = THREE.MathUtils.damp(vel.z, targetVel.z, 10, dt);
   base.addScaledVector(vel, dt);
 
-  // Calm optional ±20 cm side-step offset layered on top (you can walk during it!)
   sideStepElapsed += dt;
   const targetOffset = sideStepOn ? 0.2 * Math.sin((sideStepElapsed * 2 * Math.PI) / 9.4) : 0;
   sideStepOffset = THREE.MathUtils.damp(sideStepOffset, targetOffset, 7, dt);
@@ -556,6 +658,8 @@ function animate(time) {
   camera.position.copy(base).addScaledVector(tmpRight, sideStepOffset);
   renderer.render(scene, camera);
 }
+
+buildRoomUI();
 
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
@@ -576,19 +680,20 @@ try {
   const id = rawScene?.match(/room-(\d+)\.spz$/)?.[1];
   if (query.has("local")) {
     showNotice("Drop an .spz or .ply file here. Nothing leaves your device.", null, true);
-  } else if (rawScene && (!id || !ROOM_META[id])) {
+  } else if (rawScene && (!id || !ROOM_BY_ID[id])) {
     loadScene("", null, {
       customUrl: rawScene,
       label: query.get("name") || rawScene.split("/").pop(),
       step: query.has("step"),
     });
-  } else {
-    const validId = id && ROOM_META[id] ? id : "48458481";
-    loadScene(validId, null, {
+  } else if (id && ROOM_BY_ID[id]) {
+    loadScene(id, null, {
       customUrl: rawScene && rawScene.startsWith("/") ? rawScene : null,
-      door: query.get("view") === "door",
       step: query.has("step"),
     });
+  } else {
+    // No specific scene requested ("Open the viewer" / "Walk a room") -> show prominent 6-room visual chooser!
+    showGallery();
   }
 } catch (err) {
   showNotice("This viewer needs WebGL 2. Enable hardware acceleration and reload.", null, false);
