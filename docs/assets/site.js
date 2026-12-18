@@ -10,24 +10,9 @@ const readout = $("#cm");
 const button = $("#play");
 const REACH = 20;
 const LENGTH = 112 / 12;
-let speed = 0.5;
 let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let visible = true;
 let target = null;
-
-function applySpeed(next) {
-  speed = next;
-  film.playbackRate = speed;
-  for (const b of document.querySelectorAll(".spd")) {
-    b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === speed));
-  }
-}
-for (const b of document.querySelectorAll(".spd")) {
-  b.addEventListener("click", () => applySpeed(Number(b.dataset.speed)));
-}
-film.addEventListener("loadedmetadata", () => {
-  film.playbackRate = speed;
-});
 
 function show(cm) {
   rail.style.setProperty("--at", (cm + REACH) / (2 * REACH));
@@ -45,7 +30,6 @@ function sync() {
   const run = wanted && visible;
   if (run) {
     load();
-    film.playbackRate = speed;
     film.play().catch(() => {});
   } else film.pause();
   button.innerHTML = svg(wanted ? "pause" : "play");
