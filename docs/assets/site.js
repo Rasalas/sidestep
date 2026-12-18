@@ -74,25 +74,64 @@ new IntersectionObserver(([entry]) => {
   sync();
 }).observe(film);
 
-// Hover-oscillation on room cards: lazy-load lightweight ~200 KB MP4 only on hover/focus
+// Hover-oscillation on desktop + center-in-view auto-oscillation on touch/mobile devices
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (!reducedMotion) {
-  for (const card of document.querySelectorAll(".rooms a")) {
+  const cards = [...document.querySelectorAll(".rooms a")];
+  const activate = (card) => {
     const vid = card.querySelector("video.hover-film");
-    if (!vid) continue;
-    const start = () => {
-      card.classList.add("is-hovering");
-      if (!vid.src && vid.dataset.src) vid.src = vid.dataset.src;
-      vid.play().then(() => vid.classList.add("ready")).catch(() => {});
+    if (!vid) return;
+    card.classList.add("is-hovering");
+    if (!vid.src && vid.dataset.src) vid.src = vid.dataset.src;
+    vid.play().then(() => vid.classList.add("ready")).catch(() => {});
+  };
+  const deactivate = (card) => {
+    const vid = card.querySelector("video.hover-film");
+    if (!vid) return;
+    card.classList.remove("is-hovering");
+    vid.pause();
+  };
+
+  const noHover = matchMedia("(hover: none), (pointer: coarse)").matches;
+  if (noHover) {
+    let activeCard = null;
+    const pickCenter = () => {
+      const mid = window.innerHeight / 2;
+      let best = null;
+      let bestDist = Infinity;
+      for (const card of cards) {
+        const r = card.getBoundingClientRect();
+        const visiblePx = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+        if (visiblePx < r.height * 0.45) continue;
+        const dist = Math.abs((r.top + r.bottom) / 2 - mid);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = card;
+        }
+      }
+      if (best === activeCard) return;
+      if (activeCard) deactivate(activeCard);
+      activeCard = best;
+      if (activeCard) activate(activeCard);
     };
-    const stop = () => {
-      card.classList.remove("is-hovering");
-      vid.pause();
+    let raf = 0;
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        pickCenter();
+      });
     };
-    card.addEventListener("pointerenter", start);
-    card.addEventListener("pointerleave", stop);
-    card.addEventListener("focusin", start);
-    card.addEventListener("focusout", stop);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    pickCenter();
+  } else {
+    for (const card of cards) {
+      card.addEventListener("pointerenter", () => activate(card));
+      card.addEventListener("pointerleave", () => deactivate(card));
+      card.addEventListener("focusin", () => activate(card));
+      card.addEventListener("focusout", () => deactivate(card));
+    }
   }
 }
 
