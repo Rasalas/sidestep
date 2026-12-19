@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>SideStep Studio</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121410'/%3E%3Crect x='4' y='9' width='14' height='6' rx='1' fill='%23f4d000'/%3E%3Crect x='14' y='17' width='14' height='6' rx='1' fill='%23f4d000'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../viewer/viewer.css?v=8" />
+    <link rel="stylesheet" href="./studio.css?v=4" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../viewer/vendor/three.module.min.js",
+          "three/addons/postprocessing/Pass.js": "../viewer/vendor/Pass.js",
+          "spark": "../viewer/vendor/spark.module.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <img id="cover" alt="" aria-hidden="true" hidden />
+    <canvas
+      id="canvas"
+      tabindex="0"
+      aria-label="Walkable 3D Gaussian room. Use WASD or touch joystick to walk and drag to look around."
+    ></canvas>
+
+    <header>
+      <div class="glass top-left">
+        <span class="brand" title="SideStep Studio">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="4" y="9" width="14" height="6" rx="1" />
+            <rect x="14" y="17" width="14" height="6" rx="1" />
+          </svg>
+          <span>Studio</span>
+        </span>
+        <div class="picker-wrap">
+          <button
+            id="pickerBtn"
+            type="button"
+            class="picker-trigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            title="Switch room"
+          >
+            <img id="pickerThumb" class="picker-thumb" alt="" hidden />
+            <span id="name">Choose a room</span>
+            <svg class="icon icon-sm chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div id="pickerMenu" class="glass picker-menu" role="listbox" aria-label="Choose a room" hidden>
+            <div id="pickerList" class="picker-list"></div>
+            <div class="picker-foot">
+              <button id="showGalleryBtn" type="button">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="7" height="7" x="3" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="14" rx="1" />
+                  <rect width="7" height="7" x="3" y="14" rx="1" />
+                </svg>
+                <span>All rooms</span>
+              </button>
+              <button id="pickerAdd" type="button">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+                  <rect x="2" y="6" width="14" height="12" rx="2" />
+                </svg>
+                <span>Add video</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass">
+        <button id="galleryTopBtn" type="button" title="Browse all rooms" aria-label="Browse all rooms">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="14" rx="1" />
+            <rect width="7" height="7" x="3" y="14" rx="1" />
+          </svg>
+          <span>Rooms</span>
+        </button>
+        <button id="open" type="button" title="Add a video, photos or an .spz / .ply" aria-label="Add a video">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+            <rect x="2" y="6" width="14" height="12" rx="2" />
+          </svg>
+          <span>Add video</span>
+        </button>
+        <button id="help" type="button" title="Controls" aria-label="Controls">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <path d="M12 17h.01" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <input
+      id="fileInput"
+      hidden
+      type="file"
+      multiple
+      accept="video/*,image/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.jpg,.jpeg,.heic,.heif,.png,.webp,.avif,.spz,.ply"
+    />
+
+    <!-- Room library: your reconstructions plus the six public demo rooms -->
+    <section id="gallery" aria-label="Choose a room to walk inside" hidden>
+      <div class="gallery-sheet glass">
+        <div class="gallery-head">
+          <div>
+            <h1>Walk a room</h1>
+            <p>Drop a phone video anywhere on this window. SideStep turns it into a walkable room on this machine's GPU, usually in under a minute.</p>
+          </div>
+          <button id="galleryClose" type="button" aria-label="Close room chooser" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <h2 class="gallery-section">
+          Your rooms <span id="ownCount" class="mono-dim"></span>
+          <button id="nukeBtn" type="button" class="nuke" hidden title="Remove every room, frame and upload from this machine">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+            <span>Delete all</span>
+          </button>
+        </h2>
+        <div id="ownGrid" class="gallery-grid"></div>
+
+        <h2 class="gallery-section">Demo rooms <span class="mono-dim">public ARKitScenes</span></h2>
+        <div id="galleryGrid" class="gallery-grid"></div>
+
+        <div class="gallery-foot">
+          <div class="foot-actions">
+            <button id="galleryOpenFile" type="button" class="btn-accent">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" x2="12" y1="3" y2="15" />
+              </svg>
+              <span>Add videos</span>
+            </button>
+            <div class="quality" role="radiogroup" aria-label="Reconstruction quality">
+              <button type="button" role="radio" data-profile="quick" aria-checked="true" title="Up to 64 frames, 1,200 training steps">Fast</button>
+              <button type="button" role="radio" data-profile="detail" aria-checked="false" title="Up to 140 frames, 4,800 training steps · takes several minutes">Detail</button>
+            </div>
+          </div>
+          <span class="gallery-note">MP4 · MOV · WebM · or 5+ photos · Files stay on this machine</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reconstruction queue -->
+    <aside id="jobs" class="glass" aria-label="Reconstruction queue" aria-live="polite" hidden>
+      <div id="jobList"></div>
+    </aside>
+
+    <!-- Streaming progress card -->
+    <div id="status" class="glass" role="status" aria-live="polite" hidden>
+      <span id="statusText">Preparing viewer…</span>
+      <progress id="progress" max="1"></progress>
+      <button id="statusOpen" type="button" hidden>Choose a file</button>
+    </div>
+
+    <!-- Drag & drop target -->
+    <div id="drop" hidden>
+      <div class="drop-inner glass">
+        <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+          <rect x="2" y="6" width="14" height="12" rx="2" />
+        </svg>
+        <span>Drop videos to build walkable rooms · or an .spz / .ply to open it</span>
+      </div>
+    </div>
+
+    <div id="fpsBanner" class="glass" hidden>
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="22" x2="18" y1="12" y2="12" />
+        <line x1="6" x2="2" y1="12" y2="12" />
+        <line x1="12" x2="12" y1="6" y2="2" />
+        <line x1="12" x2="12" y1="22" y2="18" />
+      </svg>
+      <span>FPS Walk active · Move mouse to look, WASD to walk · Press <kbd>Esc</kbd> to release</span>
+    </div>
+
+    <div id="walkCluster" class="glass" aria-label="Walk controls" hidden>
+      <div class="key-grid">
+        <button type="button" class="kbtn ksub" data-key="q" title="Move down (Q)">Q<span>Down</span></button>
+        <button type="button" class="kbtn" data-key="w" title="Walk forward (W / ↑)">W</button>
+        <button type="button" class="kbtn ksub" data-key="e" title="Move up (E)">E<span>Up</span></button>
+        <button type="button" class="kbtn" data-key="a" title="Strafe left (A / ←)">A</button>
+        <button type="button" class="kbtn" data-key="s" title="Walk back (S / ↓)">S</button>
+        <button type="button" class="kbtn" data-key="d" title="Strafe right (D / →)">D</button>
+      </div>
+      <div class="cluster-meta">
+        <span>Walk</span>
+        <span class="mono-dim">Shift = fast</span>
+      </div>
+    </div>
+
+    <div id="touchHud" hidden>
+      <div id="stick" class="glass" aria-label="Drag to walk">
+        <div class="stick-ring"></div>
+        <div id="stickKnob" class="stick-knob"></div>
+      </div>
+      <div class="elev-col glass" aria-label="Height controls">
+        <button type="button" data-key="e" aria-label="Move up" title="Move up">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+        </button>
+        <button type="button" data-key="q" aria-label="Move down" title="Move down">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <footer id="footer" hidden>
+      <p id="hint">Walk with WASD · Drag to look · Double-click for FPS mode</p>
+      <nav class="glass" aria-label="Scene actions">
+        <button id="vrBtn" type="button" hidden title="Walk this room in your VR headset">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3.2a2 2 0 0 1-1.79-1.1l-.6-1.2a1.6 1.6 0 0 0-2.86 0l-.6 1.2A2 2 0 0 1 8.2 17H5a2 2 0 0 1-2-2Z" />
+            <circle cx="8" cy="11.5" r="1.6" />
+            <circle cx="16" cy="11.5" r="1.6" />
+          </svg>
+          <span>VR</span>
+        </button>
+        <a id="vrLink" hidden title="VR needs HTTPS · opens the secure LAN address">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3.2a2 2 0 0 1-1.79-1.1l-.6-1.2a1.6 1.6 0 0 0-2.86 0l-.6 1.2A2 2 0 0 1 8.2 17H5a2 2 0 0 1-2-2Z" />
+            <circle cx="8" cy="11.5" r="1.6" />
+            <circle cx="16" cy="11.5" r="1.6" />
+          </svg>
+          <span>VR · HTTPS</span>
+        </a>
+        <button id="fpsBtn" type="button" aria-pressed="false" title="First-person free look (Click or double-click scene)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 12h4" />
+            <path d="M8 10v4" />
+            <path d="M15 13h.01" />
+            <path d="M18 11h.01" />
+            <rect width="20" height="12" x="2" y="6" rx="2" />
+          </svg>
+          <span>Free look</span>
+        </button>
+        <button id="step" type="button" aria-pressed="false" title="Gentle ±20 cm side-step preview (T)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m18 8 4 4-4 4" />
+            <path d="M2 12h20" />
+            <path d="m6 8-4 4 4 4" />
+          </svg>
+          <span>Side step</span>
+        </button>
+        <button id="axis" type="button" hidden title="Cycle up axis for custom files">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13.5 10.5 15 9" />
+            <path d="M4 4v15a1 1 0 0 0 1 1h15" />
+            <path d="M4.293 19.707 6 18" />
+            <path d="m9 15 1.5-1.5" />
+          </svg>
+          <span>+Y up</span>
+        </button>
+        <button id="reset" type="button" title="Reset view (R)" aria-label="Reset view">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+        <button id="expand" type="button" title="Fullscreen" aria-label="Fullscreen">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+            <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </button>
+      </nav>
+    </footer>
+
+    <dialog id="helpDialog" class="glass">
+      <form method="dialog">
+        <h2>Walk &amp; Look Controls</h2>
+        <button type="submit" aria-label="Close">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </form>
+      <dl>
+        <dt>Walk around</dt>
+        <dd>W A S D · Arrows · Joystick</dd>
+        <dt>Move faster</dt>
+        <dd>Hold Shift</dd>
+        <dt>Look around</dt>
+        <dd>Drag (or Free look FPS)</dd>
+        <dt>Move forward / back</dt>
+        <dd>Scroll / Pinch</dd>
+        <dt>Move up / down</dt>
+        <dd>E / Q</dd>
+        <dt>Gentle ±20 cm side step</dt>
+        <dd>T</dd>
+        <dt>Reset start position</dt>
+        <dd>R</dd>
+        <dt>In VR</dt>
+        <dd>Left stick walks · Right stick turns</dd>
+      </dl>
+      <p>
+        Drop phone videos onto this window to build new rooms. A slow sideways walk with overlapping views works best.
+        Several videos queue up and become separate rooms you can switch between. Scale is estimated from the floor and camera height, so distances are approximate.
+      </p>
+    </dialog>
+
+    <script type="module" src="./studio.js?v=2"></script>
+  </body>
+</html>
