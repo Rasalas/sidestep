@@ -31,9 +31,8 @@ const fpsBtn = $("#fpsBtn");
 const fpsBanner = $("#fpsBanner");
 const stepBtn = $("#step");
 const axisBtn = $("#axis");
+const lightBtn = $("#lightBtn");
 const expandBtn = $("#expand");
-const vrBtn = $("#vrBtn");
-const vrLink = $("#vrLink");
 const helpDialog = $("#helpDialog");
 const fileInput = $("#fileInput");
 
@@ -72,13 +71,12 @@ const DEMOS = [
 const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 250);
 camera.rotation.order = "YXZ";
 const scene = new THREE.Scene();
-const rig = new THREE.Group();
-rig.add(camera);
-scene.add(rig);
 
 let mesh = null;
 let preset = null;
 let framing = null;
+let ownData = null;
+const ORIENT = "/studio-api/orient";
 let currentKey = null;
 let axisIdx = 0;
 let sideStepOn = false;
@@ -89,6 +87,8 @@ let renderer = null;
 let library = [];
 let backendOnline = false;
 let profile = readProfile();
+let light = readLight();
+let currentRoom = null;
 const queue = [];
 let uploading = null;
 const announced = new Set();
@@ -100,10 +100,19 @@ const AXES = ["+Y", "+Z", "-Y", "-Z", "+X", "-X"];
 
 function readProfile() {
   try {
-    return localStorage.getItem("sidestep.profile") === "detail" ? "detail" : "quick";
+    return localStorage.getItem("sidestep.method") === "quick" ? "quick" : "sidestep";
   } catch {
-    return "quick";
+    return "sidestep";
   }
+}
+
+// Light = 150k-splat copy. Default on touch devices and headsets, whose GPUs choke on 600k.
+function readLight() {
+  try {
+    const saved = localStorage.getItem("sidestep.light");
+    if (saved) return saved === "1";
+  } catch {}
+  return matchMedia("(pointer: coarse)").matches || /OculusBrowser|Quest/.test(navigator.userAgent);
 }
 
 function esc(text) {
@@ -124,7 +133,8 @@ function ownEntry(s) {
     state: s,
     // Thumbnails exist once camera solving has registered frames.
     thumb: s.registered ? `${API}/${s.id}/thumbs/${Math.floor(s.registered / 2)}.jpg` : "",
-    sub: [splats, s.seconds ? (s.seconds < 90 ? s.seconds + " s" : minutes + " min") : "", s.profile === "detail" ? "Detail" : "Fast"]
+    method: s.profile === "sidestep" ? "SideStep" : "COLMAP + 3DGS",
+    sub: [splats, s.seconds ? (s.seconds < 90 ? s.seconds + " s" : minutes + " min") : "", s.profile === "sidestep" ? "160 frames" : s.profile === "detail" ? "140 frames" : "64 frames"]
       .filter(Boolean)
       .join(" · "),
   };
@@ -147,7 +157,13 @@ function stageInfo(s) {
       return ["Preparing import", 0.03];
     case "prepare":
     case "frames":
-      return ["Extracting frames", 0.08];
+      return [s.profile === "sidestep" ? s.message || "Preparing video" : "Extracting frames", 0.06];
+    case "model":
+      return [s.message === "Loading Pi3X" ? "Loading Pi3X" : "Estimating cameras and depth · Pi3X", 0.12];
+    case "seed":
+      return ["Seeding surfaces from depth", 0.26];
+    case "export":
+      return ["Packing SPZ", 0.98];
     case "features":
       return ["Finding image features", 0.11];
     case "matching":
@@ -159,7 +175,7 @@ function stageInfo(s) {
     case "depth":
       return ["Estimating depth", 0.3];
     case "training":
-      return [`Training splats · ${s.step || 0} / ${steps}`, 0.3 + 0.7 * Math.min(1, (s.step || 0) / steps)];
+      return [`Training splats · ${s.step || 0} / ${steps}`, 0.3 + 0.67 * Math.min(1, (s.step || 0) / steps)];
     case "ready":
       return ["Ready", 1];
     case "cancelled":
@@ -197,7 +213,7 @@ function card(r) {
   el.className = "gallery-card";
   el.dataset.key = r.key;
   el.classList.toggle("active", r.key === currentKey);
-  const badge = r.kind === "demo" ? r.score : r.state?.profile === "detail" ? "Detail" : "Fast";
+  const badge = r.kind === "demo" ? r.score : r.method;
   el.innerHTML = `
     <div class="gallery-card-media">
       <img src="${r.thumb}" alt="" onerror="this.style.visibility='hidden'" />
@@ -225,7 +241,7 @@ function card(r) {
       el.querySelector(".gallery-badge").textContent = r.stage === "error" ? "Failed" : "Stopped";
       const note = document.createElement("div");
       note.className = "card-error";
-      note.textContent = r.state.message || "";
+      note.textContent = r.stage === "cancelled" ? "Stopped before it finished." : r.state.message || "";
       el.append(note);
     }
     const tools = document.createElement("div");
@@ -409,14 +425,15 @@ function enqueue(files) {
   const videos = files.filter((f) => VIDEO.test(f.name));
   const photos = files.filter((f) => PHOTO.test(f.name));
   for (const file of videos) {
-    queue.push({ files: [file], title: titleFrom(file.name) });
+    queue.push({ files: [file], title: titleFrom(file.name), profile });
   }
   if (photos.length) {
     if (photos.length < 5) {
       showNotice("Please add at least five photos, or a video.", null, false);
       setTimeout(() => (statusEl.hidden = true), 2600);
     } else {
-      queue.push({ files: photos, title: titleFrom(photos[0].name) + ` (+${photos.length - 1} photos)` });
+      // SideStep needs a video; photo sets always go through COLMAP.
+      queue.push({ files: photos, title: titleFrom(photos[0].name) + ` (+${photos.length - 1} photos)`, profile: "quick" });
     }
   }
   renderJobs();
@@ -441,7 +458,7 @@ function upload(item) {
   uploading = { ...item, progress: 0 };
   const form = new FormData();
   form.append("title", item.title.slice(0, 80));
-  form.append("profile", profile);
+  form.append("profile", item.profile || profile);
   for (const f of item.files) form.append("media", f, f.name);
   const xhr = new XMLHttpRequest();
   uploading.xhr = xhr;
@@ -563,7 +580,7 @@ document.querySelectorAll(".quality button").forEach((btn) => {
   btn.onclick = () => {
     profile = btn.dataset.profile;
     try {
-      localStorage.setItem("sidestep.profile", profile);
+      localStorage.setItem("sidestep.method", profile);
     } catch {}
     document.querySelectorAll(".quality button").forEach((b) => b.setAttribute("aria-checked", String(b === btn)));
   };
@@ -593,7 +610,16 @@ function syncKeyVisuals() {
 /* ---------- Scene placement ---------- */
 
 // Align a reconstruction so the floor sits at y = 0 and the capture height is roughly metric.
-function frameReconstruction(cameras, pointsBuffer) {
+function frameReconstruction(cameras, pointsBuffer, roll = 0) {
+  // Portrait clips whose rotation tag was lost: treat each camera as rolled by quarter turns.
+  if (roll) {
+    const angle = (roll * Math.PI) / 2;
+    cameras = cameras.map((c) => {
+      const u = new THREE.Vector3().fromArray(c.up);
+      const r = new THREE.Vector3().fromArray(c.forward).cross(u).normalize();
+      return { ...c, up: u.multiplyScalar(Math.cos(angle)).addScaledVector(r, Math.sin(angle)).toArray() };
+    });
+  }
   const data = new Float32Array(pointsBuffer);
   const xyz = new Float32Array((data.length / 7) * 3);
   for (let i = 0, j = 0; i < data.length; i += 7, j += 3) {
@@ -736,12 +762,17 @@ function openRoom(room) {
   hideGallery();
   dismissNote(room.key);
   renderJobs();
-  if (room.kind === "demo") return loadScene({ room, url: room.url });
-  return loadScene({ room, url: `${API}/${room.id}/scene.ply`, own: true });
+  if (room.kind === "demo") {
+    const lite = `/studio-api/demos/room-${room.id}.spz`;
+    return loadScene({ room, url: light ? lite : room.url, fallback: light ? room.url : null, lite: true });
+  }
+  if (room.state.profile !== "sidestep") return loadScene({ room, url: `${API}/${room.id}/scene.ply`, own: true });
+  const full = `/studio-api/rooms/${room.id}/scene.spz`;
+  const lite = `/studio-api/rooms/${room.id}/scene-light.spz`;
+  return loadScene({ room, url: light ? lite : full, fallback: light ? full : null, own: true, lite: true });
 }
 
-async function loadScene({ room = null, url = null, file = null, own = false, label = null }) {
-  if (renderer?.xr.isPresenting) return;
+async function loadScene({ room = null, url = null, file = null, own = false, label = null, fallback = null, lite = false }) {
   activeRequest?.abort();
   activeRequest = new AbortController();
   const { signal } = activeRequest;
@@ -756,14 +787,30 @@ async function loadScene({ room = null, url = null, file = null, own = false, la
     let pose = null;
     let frameNext = null;
     if (room?.kind === "demo") pose = (await fetchPresets(signal))[room.id] || null;
+    let ownNext = null;
     if (own) {
-      const [cams, pts] = await Promise.all([
+      const [cams, pts, orient] = await Promise.all([
         fetch(`${API}/${room.id}/cameras.json`, { signal }).then((r) => (r.ok ? r.json() : Promise.reject())),
         fetch(`${API}/${room.id}/points.bin`, { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())),
+        fetch(`${ORIENT}/${room.id}`, { signal, cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : { roll: 0 }))
+          .catch(() => ({ roll: 0 })),
       ]);
-      frameNext = frameReconstruction(cams.cameras, pts);
+      ownNext = { id: room.id, cameras: cams.cameras, points: pts, roll: orient.roll || 0 };
+      frameNext = frameReconstruction(ownNext.cameras, pts, ownNext.roll);
     }
-    const bytes = file ? new Uint8Array(await file.arrayBuffer()) : await downloadUrl(url, signal, own ? "room" : "scene");
+    let bytes;
+    if (file) bytes = new Uint8Array(await file.arrayBuffer());
+    else {
+      try {
+        bytes = await downloadUrl(url, signal, own ? "room" : "scene");
+      } catch (err) {
+        if (!fallback || signal.aborted) throw err;
+        // No light copy (older room, or demo outside the Studio host): load the full one.
+        bytes = await downloadUrl(fallback, signal, own ? "room" : "scene");
+        lite = false;
+      }
+    }
     if (signal.aborted) return;
 
     showNotice("Building 3D Gaussians…", 0.96);
@@ -782,15 +829,19 @@ async function loadScene({ room = null, url = null, file = null, own = false, la
     scene.add(mesh);
     preset = pose;
     framing = frameNext;
+    ownData = ownNext;
     axisIdx = 0;
     resetView();
     setSideStep(false);
 
-    axisBtn.hidden = Boolean(pose || frameNext);
+    axisBtn.hidden = Boolean(pose);
+    currentRoom = room;
+    lightBtn.hidden = !lite;
+    syncLightLabel();
+    syncAxisLabel();
     footerEl.hidden = false;
     walkCluster.hidden = false;
     touchHud.hidden = false;
-    syncVrButton();
 
     showNotice("Rendering room…", 1);
     requestAnimationFrame(() =>
@@ -825,7 +876,8 @@ function unloadRoom() {
   }
   mesh = null;
   currentKey = null;
-  framing = preset = null;
+  framing = preset = ownData = null;
+  currentRoom = null;
   footerEl.hidden = walkCluster.hidden = touchHud.hidden = true;
   syncActiveRoomUI(null);
   history.replaceState(null, "", location.pathname);
@@ -875,9 +927,47 @@ $("#help").onclick = () => {
 };
 stepBtn.onclick = () => setSideStep(!sideStepOn);
 $("#reset").onclick = resetView;
+function syncLightLabel() {
+  lightBtn.setAttribute("aria-pressed", String(light));
+  lightBtn.querySelector("span").textContent = light ? "Light" : "Full";
+}
+
+lightBtn.onclick = () => {
+  light = !light;
+  try {
+    localStorage.setItem("sidestep.light", light ? "1" : "0");
+  } catch {}
+  syncLightLabel();
+  if (currentRoom) openRoom(currentRoom);
+};
+
+function syncAxisLabel() {
+  const label = axisBtn.querySelector("span");
+  if (ownData) {
+    label.textContent = ownData.roll ? `Rotate · ${ownData.roll * 90}°` : "Rotate";
+    axisBtn.title = "Room lies sideways? Turn it by 90° (saved for every device)";
+  } else {
+    label.textContent = AXES[axisIdx] + " up";
+    axisBtn.title = "Cycle up axis for custom files";
+  }
+}
+
 axisBtn.onclick = () => {
+  if (ownData) {
+    ownData.roll = (ownData.roll + 1) % 4;
+    framing = frameReconstruction(ownData.cameras, ownData.points, ownData.roll);
+    resetView();
+    syncAxisLabel();
+    fetch(`${ORIENT}/${ownData.id}`, {
+      method: "PUT",
+      headers: { ...HEADERS, "content-type": "application/json" },
+      body: JSON.stringify({ roll: ownData.roll }),
+    }).catch(() => {});
+    return;
+  }
   axisIdx = (axisIdx + 1) % AXES.length;
   resetView();
+  syncAxisLabel();
 };
 
 expandBtn.hidden = !document.fullscreenEnabled;
@@ -889,72 +979,6 @@ expandBtn.onclick = async () => {
     expandBtn.hidden = true;
   }
 };
-
-/* ---------- VR (WebXR) ---------- */
-
-let vrSupported = false;
-async function detectVr() {
-  try {
-    vrSupported = Boolean(await navigator.xr?.isSessionSupported("immersive-vr"));
-  } catch {
-    vrSupported = false;
-  }
-  syncVrButton();
-}
-function syncVrButton() {
-  vrBtn.hidden = !vrSupported || !mesh;
-  // WebXR only runs in secure contexts. On the plain LAN port, point to the HTTPS one.
-  const insecureLan = !window.isSecureContext && location.port === "8750";
-  vrLink.hidden = vrSupported || !insecureLan || !mesh;
-  if (!vrLink.hidden) vrLink.href = `https://${location.hostname}:8751${location.pathname}${location.search}`;
-}
-
-const snap = { right: 0 };
-vrBtn.onclick = async () => {
-  if (!mesh || renderer.xr.isPresenting) return;
-  try {
-    const session = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] });
-    setSideStep(false);
-    // "local" puts the origin at the headset, so the rig starts exactly where the desktop camera was.
-    rig.position.copy(camera.position);
-    rig.rotation.set(0, look.yaw, 0);
-    camera.position.set(0, 0, 0);
-    camera.rotation.set(0, 0, 0);
-    renderer.xr.setReferenceSpaceType("local");
-    await renderer.xr.setSession(session);
-  } catch (err) {
-    showNotice("VR could not start: " + (err?.message || err), null, false);
-    setTimeout(() => (statusEl.hidden = true), 3500);
-  }
-};
-
-function stepVr(dt) {
-  const session = renderer.xr.getSession();
-  if (!session) return;
-  const dead = (n) => (Math.abs(n) > 0.16 ? n : 0);
-  for (const source of session.inputSources) {
-    const axes = source.gamepad?.axes;
-    if (!axes || axes.length < 4) continue;
-    if (source.handedness === "left") {
-      const dir = renderer.xr.getCamera().getWorldDirection(new THREE.Vector3());
-      dir.y = 0;
-      if (dir.lengthSq() < 1e-6) continue;
-      dir.normalize();
-      const right = new THREE.Vector3().crossVectors(dir, up);
-      rig.position.addScaledVector(dir, -dead(axes[3]) * dt * 0.9).addScaledVector(right, dead(axes[2]) * dt * 0.9);
-    } else if (source.handedness === "right") {
-      // Snap turning is easier on the stomach than smooth rotation.
-      const x = axes[2];
-      if (Math.abs(x) > 0.65 && !snap.right) {
-        snap.right = Math.sign(x);
-        const pivot = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
-        const turn = -snap.right * (Math.PI / 6);
-        rig.position.sub(pivot).applyAxisAngle(up, turn).add(pivot);
-        rig.rotateY(turn);
-      } else if (Math.abs(x) < 0.3) snap.right = 0;
-    }
-  }
-}
 
 /* ---------- Desktop FPS pointer-lock ---------- */
 
@@ -1146,12 +1170,6 @@ function animate(time) {
   prevTime = time;
   if (!mesh) return;
 
-  if (renderer.xr.isPresenting) {
-    stepVr(dt);
-    renderer.render(scene, camera);
-    return;
-  }
-
   look.yaw = THREE.MathUtils.damp(look.yaw, look.targetYaw, 14, dt);
   look.pitch = THREE.MathUtils.damp(look.pitch, look.targetPitch, 14, dt);
   camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
@@ -1189,23 +1207,9 @@ renderLibrary();
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
-  renderer.xr.enabled = true;
   scene.add(new SparkRenderer({ renderer }));
 
-  renderer.xr.addEventListener("sessionend", () => {
-    // Continue on the desktop from where the headset ended.
-    const head = camera.getWorldPosition(new THREE.Vector3());
-    const dir = camera.getWorldDirection(new THREE.Vector3());
-    rig.position.set(0, 0, 0);
-    rig.rotation.set(0, 0, 0);
-    base.copy(head);
-    look.yaw = look.targetYaw = Math.atan2(-dir.x, -dir.z);
-    look.pitch = look.targetPitch = 0;
-    onResize();
-  });
-
   const onResize = () => {
-    if (renderer.xr.isPresenting) return;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.fov = camera.aspect < 0.78 ? 70 : 60;
     camera.updateProjectionMatrix();
@@ -1214,7 +1218,6 @@ try {
   window.addEventListener("resize", onResize);
   onResize();
   renderer.setAnimationLoop(animate);
-  detectVr();
 
   await refreshLibrary();
   const ownId = query.get("room");

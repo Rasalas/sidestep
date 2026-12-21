@@ -220,10 +220,6 @@
   color: #ff9c88;
 }
 
-#vrLink {
-  white-space: nowrap;
-}
-
 @media (max-width: 720px) {
   .brand span {
     display: none;
@@ -238,12 +234,16 @@
     top: max(70px, calc(env(safe-area-inset-top) + 60px));
     width: auto;
   }
-  #vrBtn span,
-  #vrLink span {
-    display: none;
-  }
   .drop-card .gallery-card-media {
     aspect-ratio: auto;
     min-height: 120px;
+  }
+}
+
+/* Narrow phones: icon-only side step and rotate so the scene bar fits on one line. */
+@media (max-width: 480px) {
+  #step span,
+  #axis span {
+    display: none;
   }
 }

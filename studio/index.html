@@ -13,7 +13,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121410'/%3E%3Crect x='4' y='9' width='14' height='6' rx='1' fill='%23f4d000'/%3E%3Crect x='14' y='17' width='14' height='6' rx='1' fill='%23f4d000'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="../viewer/viewer.css?v=8" />
-    <link rel="stylesheet" href="./studio.css?v=4" />
+    <link rel="stylesheet" href="./studio.css?v=8" />
     <script type="importmap">
       {
         "imports": {
@@ -121,7 +121,7 @@
         <div class="gallery-head">
           <div>
             <h1>Walk a room</h1>
-            <p>Drop a phone video anywhere on this window. SideStep turns it into a walkable room on this machine's GPU, usually in under a minute.</p>
+            <p>Drop a phone video anywhere on this window. This machine runs the SideStep pipeline on it: Pi3X estimates cameras and depth from 160 frames in one pass, then 3D Gaussian Splatting trains the room. About a minute per video.</p>
           </div>
           <button id="galleryClose" type="button" aria-label="Close room chooser" hidden>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -144,7 +144,7 @@
         </h2>
         <div id="ownGrid" class="gallery-grid"></div>
 
-        <h2 class="gallery-section">Demo rooms <span class="mono-dim">public ARKitScenes</span></h2>
+        <h2 class="gallery-section">Demo rooms <span class="mono-dim">Same pipeline · public ARKitScenes · depth scores against laser scans</span></h2>
         <div id="galleryGrid" class="gallery-grid"></div>
 
         <div class="gallery-foot">
@@ -157,9 +157,9 @@
               </svg>
               <span>Add videos</span>
             </button>
-            <div class="quality" role="radiogroup" aria-label="Reconstruction quality">
-              <button type="button" role="radio" data-profile="quick" aria-checked="true" title="Up to 64 frames, 1,200 training steps">Fast</button>
-              <button type="button" role="radio" data-profile="detail" aria-checked="false" title="Up to 140 frames, 4,800 training steps · takes several minutes">Detail</button>
+            <div class="quality" role="radiogroup" aria-label="Reconstruction method">
+              <button type="button" role="radio" data-profile="sidestep" aria-checked="true" title="SideStep pipeline: Pi3X cameras and depth from 160 frames, depth-anchored 3DGS, 1,200 steps. Needs a video of at least 3 seconds.">SideStep</button>
+              <button type="button" role="radio" data-profile="quick" aria-checked="false" title="Classic: COLMAP camera solving + Brush 3DGS, up to 64 frames, 1,200 steps. Also takes 5+ photos.">COLMAP</button>
             </div>
           </div>
           <span class="gallery-note">MP4 · MOV · WebM · or 5+ photos · Files stay on this machine</span>
@@ -234,22 +234,6 @@
     <footer id="footer" hidden>
       <p id="hint">Walk with WASD · Drag to look · Double-click for FPS mode</p>
       <nav class="glass" aria-label="Scene actions">
-        <button id="vrBtn" type="button" hidden title="Walk this room in your VR headset">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3.2a2 2 0 0 1-1.79-1.1l-.6-1.2a1.6 1.6 0 0 0-2.86 0l-.6 1.2A2 2 0 0 1 8.2 17H5a2 2 0 0 1-2-2Z" />
-            <circle cx="8" cy="11.5" r="1.6" />
-            <circle cx="16" cy="11.5" r="1.6" />
-          </svg>
-          <span>VR</span>
-        </button>
-        <a id="vrLink" hidden title="VR needs HTTPS · opens the secure LAN address">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3.2a2 2 0 0 1-1.79-1.1l-.6-1.2a1.6 1.6 0 0 0-2.86 0l-.6 1.2A2 2 0 0 1 8.2 17H5a2 2 0 0 1-2-2Z" />
-            <circle cx="8" cy="11.5" r="1.6" />
-            <circle cx="16" cy="11.5" r="1.6" />
-          </svg>
-          <span>VR · HTTPS</span>
-        </a>
         <button id="fpsBtn" type="button" aria-pressed="false" title="First-person free look (Click or double-click scene)">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 12h4" />
@@ -267,6 +251,12 @@
             <path d="m6 8-4 4 4 4" />
           </svg>
           <span>Side step</span>
+        </button>
+        <button id="lightBtn" type="button" hidden aria-pressed="false" title="Light: 150k splats, smooth on headsets and phones · Full: all 600k splats">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+          </svg>
+          <span>Full</span>
         </button>
         <button id="axis" type="button" hidden title="Cycle up axis for custom files">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -319,8 +309,6 @@
         <dd>T</dd>
         <dt>Reset start position</dt>
         <dd>R</dd>
-        <dt>In VR</dt>
-        <dd>Left stick walks · Right stick turns</dd>
       </dl>
       <p>
         Drop phone videos onto this window to build new rooms. A slow sideways walk with overlapping views works best.
@@ -328,6 +316,6 @@
       </p>
     </dialog>
 
-    <script type="module" src="./studio.js?v=2"></script>
+    <script type="module" src="./studio.js?v=8"></script>
   </body>
 </html>
