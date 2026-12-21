@@ -1,0 +1,8 @@
+{
+  "name": "sidestep-studio-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sparkjsdev/spark": "2.4.0"
+  }
+}

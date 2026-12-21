@@ -76,6 +76,14 @@ sidestep physics --focal 530 --baseline 0.11 --depth 2.0 --error 0.05 --pose-err
 pytest
 ```
 
+### 3. Turn your own video into a room — SideStep Studio
+On a Linux machine with an NVIDIA GPU, drop a phone video into the browser and walk through it about a minute later:
+```bash
+studio/server/setup.sh   # once
+studio/server/start.sh   # then open http://127.0.0.1:8750/
+```
+Details in [`studio/server/README.md`](./studio/server/README.md).
+
 > **Note on Reconstruction Hardware:** *Viewing* `.spz` files is 100% browser drag-and-drop. *Reconstructing* new `.spz` scenes from raw `.mp4` videos requires a local GPU (PyTorch + neural depth backbone + 3DGS, ~6–14 GB VRAM on RTX 4060 Ti or Apple Silicon MPS) — see [`REPORT.md`](./REPORT.md) and [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md) for upstream model weights.
 
 ---
@@ -91,6 +99,7 @@ sidestep/
 ├── THIRD_PARTY_LICENSES.md   # Clear Apache/MIT vs. non-commercial research weight boundaries
 ├── sidestep/                 # Clean Python package & CLI (SPZ inspector, epipolar physics, viewer launcher)
 ├── viewer/                   # Standalone zero-CDN WebGL drag-and-drop SPZ viewer (Three.js + Spark)
+├── studio/                   # SideStep Studio: video upload UI + local GPU reconstruction server
 ├── docs/                     # GitHub Pages interactive research showcase + 3 public ARKitScenes .spz demos
 └── tests/                    # Automated pytest suite
 ```

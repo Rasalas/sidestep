@@ -1,0 +1,3 @@
+.venv-gpu/
+.tools/
+node_modules/
